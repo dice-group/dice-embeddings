@@ -43,6 +43,8 @@ class AbstractTrainer:
         self.is_global_zero = True
         self.global_rank=0
         self.local_rank = 0
+        # Flag checked at each epoch boundary; set by EarlyStopping callback.
+        self.should_stop = False
         # Set True to use Model summary callback of pl.
         torch.manual_seed(self.attributes.random_seed)
         torch.cuda.manual_seed_all(self.attributes.random_seed)

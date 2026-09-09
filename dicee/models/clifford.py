@@ -1657,6 +1657,39 @@ class FullDeCaL(BaseKGE):
 
         For grade-0 only (n=0) or n=1 the weights are [1] or [1, 0], which
         recovers exact DistMult / grade-1-augmented behaviour at init.
+        """
+        # Apply per-blade weights: h_K ← w_K · h_K, r_K ← w_K · r_K
+        # shape: blade_weights (d,) → (1, d, 1) for broadcasting
+        w = self.blade_weights.unsqueeze(0).unsqueeze(-1)  # (1, d, 1)
+        h = h * w
+        r = r * w
+
+        B     = h.size(0)
+        d, re = self.d, self.re
+        coeff = self._coeff_table()   # (d, d)
+
+        hr = (torch.einsum('bie,bje->bije', h, r)
+              * coeff.unsqueeze(0).unsqueeze(-1))   # (B, d, d, re)
+
+        z       = torch.zeros(B, d, re, device=h.device, dtype=h.dtype)
+        K_flat  = self._K_table.reshape(-1)
+        hr_flat = hr.reshape(B, d * d, re)
+        z.scatter_add_(
+            1,
+            K_flat.unsqueeze(0).unsqueeze(-1).expand(B, -1, re),
+            hr_flat,
+        )
+        return z
+        """Batched geometric product z = h ⊛ r.  Returns (B, d, re).
+
+        The per-blade weights ``self.blade_weights`` are applied to both h and
+        r before the product, mirroring DeCaL's ``apply_coefficients`` pattern
+        (zero-initialised grade ≥ 1 coefficients).  This dampens higher-grade
+        contributions at initialisation so the model starts as DistMult and
+        gradually learns to exploit the full geometric structure.
+
+        For grade-0 only (n=0) or n=1 the weights are [1] or [1, 0], which
+        recovers exact DistMult / grade-1-augmented behaviour at init.
 
         The actual batched blade-multiplication is delegated to the shared,
         reusable :func:`clifford_geometric_product` helper so that other

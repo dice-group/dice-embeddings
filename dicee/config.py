@@ -199,6 +199,31 @@ class Namespace(argparse.Namespace):
         self.swa_c_epochs: int = 1
         """Number of epochs to average over for SWA, SWAG, EMA, TWA."""
 
+        self.early_stopping: bool = False
+        """Enable early stopping.  Requires ``eval_every_n_epochs > 0`` so that a
+        validation metric is computed periodically.  Training stops when
+        ``early_stopping_monitor`` has not improved by more than
+        ``early_stopping_min_delta`` for ``early_stopping_patience``
+        consecutive evaluation checks."""
+
+        self.early_stopping_patience: int = 10
+        """Number of evaluation checks with no improvement before training is
+        stopped.  One check corresponds to one epoch where PeriodicEvalCallback
+        ran (i.e. every ``eval_every_n_epochs`` epochs)."""
+
+        self.early_stopping_monitor: str = 'MRR'
+        """Metric to monitor for early stopping.  Must be a key inside the 'Val'
+        split of the evaluation report, e.g. 'MRR', 'H@1', 'H@3', 'H@10'."""
+
+        self.early_stopping_min_delta: float = 1e-4
+        """Minimum absolute improvement in ``early_stopping_monitor`` required to
+        reset the patience counter."""
+
+        self.early_stopping_restore_best_weights: bool = True
+        """If True (default), the model weights are restored to those from the
+        epoch with the best monitored metric when training ends.  Set to False
+        to keep the weights from the final epoch instead."""
+
 
     def __iter__(self):
         # Iterate

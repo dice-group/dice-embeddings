@@ -522,7 +522,6 @@ class PeriodicEvalCallback(AbstractCallback):
         else:
             eval_model = copy.deepcopy(model)
 
-        eval_model.to('cpu')
         eval_model.eval()
 
         report = trainer.evaluator.eval(dataset=trainer.dataset,
@@ -536,6 +535,12 @@ class PeriodicEvalCallback(AbstractCallback):
 
         # Store evaluation report
         self.reports[f'epoch_{self.epoch_counter}_eval'] = report
+
+        # Also write back into trainer.evaluator.report so that other callbacks
+        # (e.g. EarlyStopping) can read the latest Val/Test metrics directly.
+        if report and isinstance(report, dict):
+            for split, metrics in report.items():
+                trainer.evaluator.report[split] = metrics
 
         # Save model checkpoint if needed
         if self.save_model_every_n_epoch:
@@ -856,3 +861,124 @@ class LRScheduler(AbstractCallback):
         with open(ensemble_eval_report_path, 'w', encoding='utf-8') as f:
             json.dump(self.ensemble_eval_report, f, indent=4, ensure_ascii=False)
         logger.info(f"Ensemble Evaluations: Evaluate {model.name} on Test Set with an ensemble of {len(self.model_snapshots)} models: \n{ensemble_eval_report}")
+
+
+class EarlyStopping(AbstractCallback):
+    """Callback that stops training when a monitored validation metric stops improving
+    and **restores the model weights from the best epoch** before returning.
+
+    Works with both the PyTorch Lightning trainer (sets ``trainer.should_stop``)
+    and the custom :class:`TorchTrainer` (same flag, checked at epoch boundary).
+
+    Requires ``--eval_every_n_epochs`` (or ``--eval_at_epochs``) so that the
+    validation metric is populated periodically during training.  Every epoch
+    where no new validation result is available is skipped silently.
+
+    Parameters
+    ----------
+    patience : int
+        Number of *evaluation checks* with no improvement before stopping.
+        One evaluation check = one epoch where ``PeriodicEvalCallback`` ran.
+    monitor : str
+        Metric key to watch.  Must match a key inside ``trainer.evaluator.report['Val']``.
+        Common choices: ``'MRR'``, ``'H@1'``, ``'H@3'``, ``'H@10'``.
+    mode : str
+        ``'max'`` (higher is better, e.g. MRR / Hits) or ``'min'`` (lower is
+        better, e.g. loss).
+    min_delta : float
+        Minimum absolute improvement required to reset the patience counter.
+    restore_best_weights : bool
+        If ``True`` (default), the model is restored to the checkpoint saved at
+        the epoch with the best monitored metric before training ends.
+    """
+
+    def __init__(
+        self,
+        patience: int = 10,
+        monitor: str = 'MRR',
+        mode: str = 'max',
+        min_delta: float = 1e-4,
+        restore_best_weights: bool = True,
+    ):
+        super().__init__()
+        if mode not in ('max', 'min'):
+            raise ValueError(f"EarlyStopping mode must be 'max' or 'min', got '{mode}'.")
+        self.patience             = patience
+        self.monitor              = monitor
+        self.mode                 = mode
+        self.min_delta            = min_delta
+        self.restore_best_weights = restore_best_weights
+        self.best: float                = float('-inf') if mode == 'max' else float('inf')
+        self.wait: int                  = 0
+        self._last_seen: float | None   = None   # detect when a new eval result arrived
+        self._best_state: dict | None   = None   # deepcopy of best model state_dict
+
+    def _is_improvement(self, current: float) -> bool:
+        if self.mode == 'max':
+            return current > self.best + self.min_delta
+        return current < self.best - self.min_delta
+
+    def _save_best(self, model) -> None:
+        """Store a CPU copy of the model weights so GPU memory is not wasted."""
+        self._best_state = {k: v.detach().cpu().clone()
+                            for k, v in model.state_dict().items()}
+
+    def _restore_best(self, model) -> None:
+        """Load the best weights back into the model, keeping it on its current device."""
+        if self._best_state is None:
+            return
+        device = next(model.parameters()).device
+        best_on_device = {k: v.to(device) for k, v in self._best_state.items()}
+        model.load_state_dict(best_on_device)
+        logger.info(
+            f'EarlyStopping: restored best weights '
+            f'(Val {self.monitor}={self.best:.6f}).'
+        )
+
+    @rank_zero_only
+    def on_train_epoch_end(self, trainer, model) -> None:
+        # ── 1. Get the latest Val metric ─────────────────────────────────
+        evaluator = getattr(trainer, 'evaluator', None)
+        if evaluator is None:
+            return
+        val_report = (evaluator.report or {}).get('Val')
+        if not val_report:
+            return
+        current = val_report.get(self.monitor)
+        if current is None:
+            return
+
+        # ── 2. Skip epochs where no new eval happened ─────────────────────
+        if current == self._last_seen:
+            return
+        self._last_seen = current
+
+        # ── 3. Patience logic ─────────────────────────────────────────────
+        if self._is_improvement(current):
+            logger.info(
+                f'EarlyStopping: {self.monitor} improved '
+                f'{self.best:.6f} → {current:.6f}.  Patience reset.'
+            )
+            self.best = current
+            self.wait = 0
+            if self.restore_best_weights:
+                self._save_best(model)
+        else:
+            self.wait += 1
+            logger.info(
+                f'EarlyStopping: {self.monitor}={current:.6f} '
+                f'(best={self.best:.6f}).  '
+                f'No improvement {self.wait}/{self.patience}.'
+            )
+            if self.wait >= self.patience:
+                logger.info(
+                    f'EarlyStopping: stopping training after {self.patience} '
+                    f'eval checks without improvement in {self.monitor}.'
+                )
+                trainer.should_stop = True
+
+    @rank_zero_only
+    def on_fit_end(self, trainer, model) -> None:
+        """Restore best weights at the very end of training (early-stopped or not)."""
+        if self.restore_best_weights:
+            self._restore_best(model)

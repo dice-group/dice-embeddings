@@ -16,6 +16,7 @@ import torch
 
 from dicee.callbacks import (
     AccumulateEpochLossCallback,
+    EarlyStopping,
     Eval,
     KronE,
     LRScheduler,
@@ -125,6 +126,10 @@ def initialize_trainer(
         # Fall back to CPU when CUDA is unavailable or its context is broken.
         # _disable_cuda_in_process() was already called above when needed.
         _default_accelerator = "cpu" if not torch.cuda.is_available() else "auto"
+        # When early stopping is active we must allow the trainer to stop
+        # before num_epochs, so min_epochs must NOT equal num_epochs.
+        _early_stop = getattr(args, 'early_stopping', False)
+        _min_epochs = 1 if _early_stop else kwargs["num_epochs"]
         trainer = pl.Trainer(accelerator=kwargs.get("accelerator", _default_accelerator),
                           strategy=kwargs.get("strategy", "auto"),
                           num_nodes=kwargs.get("num_nodes", 1),
@@ -133,7 +138,7 @@ def initialize_trainer(
                           callbacks=callbacks,
                           fast_dev_run=kwargs.get("fast_dev_run", False),
                           max_epochs=kwargs["num_epochs"],
-                          min_epochs=kwargs["num_epochs"],
+                          min_epochs=_min_epochs,
                           max_steps=kwargs.get("max_step", -1),
                           min_steps=kwargs.get("min_steps", None),
                           detect_anomaly=False,
@@ -212,6 +217,32 @@ def get_callbacks(args) -> List:
             save_model_every_n_epoch=args.save_every_n_epochs,
             n_epochs_eval_model=args.n_epochs_eval_model
         ))
+
+    # Early stopping – appended AFTER PeriodicEvalCallback so it sees the
+    # freshly-updated evaluator.report when on_train_epoch_end fires.
+    if getattr(args, 'early_stopping', False):
+        if args.eval_every_n_epochs <= 0 and not getattr(args, 'eval_at_epochs', None):
+            logger.warning(
+                'EarlyStopping is enabled but eval_every_n_epochs=0 and no '
+                'eval_at_epochs were set.  No periodic validation metrics will '
+                'be available.  Set --eval_every_n_epochs N to enable periodic '
+                'evaluation, otherwise early stopping has no effect.'
+            )
+        _es_monitor  = getattr(args, 'early_stopping_monitor',              'MRR')
+        _es_patience = getattr(args, 'early_stopping_patience',             10)
+        _es_delta    = getattr(args, 'early_stopping_min_delta',            1e-4)
+        _es_restore  = not getattr(args, 'no_restore_best_weights',         False)
+        callbacks.append(EarlyStopping(
+            patience=_es_patience,
+            monitor=_es_monitor,
+            min_delta=_es_delta,
+            restore_best_weights=_es_restore,
+        ))
+        logger.info(
+            f"EarlyStopping enabled: monitor=Val/{_es_monitor} "
+            f"patience={_es_patience} "
+            f"min_delta={_es_delta}"
+        )
 
     if isinstance(args.callbacks, list):
         return callbacks

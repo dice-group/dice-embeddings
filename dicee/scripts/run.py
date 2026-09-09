@@ -133,6 +133,24 @@ def get_default_arguments(description=None):
                         help="The path of a folder containing a pretrained model and configurations")
 
     parser.add_argument("--sample_triples_ratio", type=float, default=None, help='Sample input data.')
+
+    # Early Stopping
+    parser.add_argument('--early_stopping', action='store_true', default=False,
+                        help='Stop training early when the monitored validation metric has not '
+                             'improved for --early_stopping_patience evaluation checks. '
+                             'Requires --eval_every_n_epochs > 0.')
+    parser.add_argument('--early_stopping_patience', type=int, default=5,
+                        help='Number of consecutive evaluation checks with no improvement '
+                             'before training is stopped (default: 5).')
+    parser.add_argument('--early_stopping_monitor', type=str, default='MRR',
+                        choices=['MRR', 'H@1', 'H@3', 'H@10'],
+                        help='Validation metric to monitor for early stopping (default: MRR).')
+    parser.add_argument('--early_stopping_min_delta', type=float, default=1e-4,
+                        help='Minimum absolute improvement required to reset the patience '
+                             'counter (default: 1e-4).')
+    parser.add_argument('--no_restore_best_weights', action='store_true', default=False,
+                        help='When set, keep the weights from the final epoch instead of '
+                             'restoring the best-checkpoint weights on early stopping.')
     parser.add_argument("--read_only_few", type=int, default=None,
                         help='READ only first N triples. If 0, read all.')
     parser.add_argument("--add_noise_rate", type=float, default=0.0,

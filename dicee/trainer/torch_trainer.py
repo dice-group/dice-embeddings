@@ -155,6 +155,9 @@ class TorchTrainer(AbstractTrainer):
             """
             self.model.loss_history.append(avg_epoch_loss)
             self.on_train_epoch_end(self, self.model)
+            if self.should_stop:
+                logger.info(f'EarlyStopping triggered at epoch {epoch + 1}. Stopping training.')
+                break
         self.on_fit_end(self, self.model)
 
     def forward_backward_update(self, x_batch: torch.Tensor, y_batch: torch.Tensor) -> torch.Tensor:

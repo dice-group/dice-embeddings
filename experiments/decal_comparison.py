@@ -26,11 +26,15 @@ Results are appended to  experiments/results/comparison_results.csv.
 import argparse
 import json
 import logging
+# import os
 import shutil
 import time
+
+# Restrict to a single GPU to avoid multi-GPU DDP issues when running as a
+# plain Python script (no torchrun / SLURM launcher).
+# os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Optional
 
 import pandas as pd
@@ -51,28 +55,31 @@ RESULTS_CSV = RESULTS_DIR / "comparison_results.csv"
 DATASETS = {
     "UMLS":    str(ROOT / "KGs" / "UMLS"),
     "KINSHIP": str(ROOT / "KGs" / "KINSHIP"),
+    "FB15k-237": str(ROOT / "KGs" / "FB15k-237"),
+    "WN18RR": str(ROOT / "KGs" / "WN18RR"),
+    "YAGO3-10": str(ROOT / "KGs" / "YAGO3-10"),
+    "NELL-995-h100": str(ROOT / "KGs" / "NELL-995-h100"),
+    "NELL-995-h75": str(ROOT / "KGs" / "NELL-995-h75"),
+    "NELL-995-h25": str(ROOT / "KGs" / "NELL-995-h25"),
 }
 
-BASE = dict(
-    trainer="torchCPUTrainer", scoring_technique="KvsAll",
-    num_epochs=100, batch_size=128, lr=0.1, optim="Adopt",
-    random_seed=42, eval_model="train_val_test",
-    neg_ratio=2, weight_decay=0.0, input_dropout_rate=0.0,
-    hidden_dropout_rate=0.0, feature_map_dropout_rate=0.0,
-    normalization="None", init_param=None, gradient_accumulation_steps=0,
-    label_smoothing_rate=0.0, kernel_size=3, num_of_output_channels=2,
-    num_core=0, byte_pair_encoding=False, adaptive_swa=False,
-    swa=False, swag=False, ema=False, twa=False,
-    swa_start_epoch=None, swa_c_epochs=1, eval_every_n_epochs=0,
-    save_every_n_epochs=False, eval_at_epochs=None, n_epochs_eval_model="val_test",
-    auto_batch_finding=False, block_size=8, degree=0,
-    pykeen_model_kwargs={}, pl_trainer_kwargs={}, fsdp_trainer_kwargs={},
-    save_embeddings_as_csv=False, sample_triples_ratio=None,
-    read_only_few=None, add_noise_rate=0.0, backend="pandas",
-    separator=r"\s+", reuse_existing_run_dir=False, sparql_endpoint=None,
-    path_single_kg=None, num_folds_for_cv=0, save_model_at_every_epoch=None,
-    continual_learning=None, adaptive_lr={}, log_level="WARNING",
-    callbacks={}, path_to_store_single_run=None,
+# Experiment-level overrides on top of get_default_arguments() defaults.
+# Only list values that differ from the argparse defaults in dicee/scripts/run.py.
+BASE_OVERRIDES = dict(
+    trainer="PL",
+    scoring_technique="KvsAll",
+    num_epochs=100,
+    batch_size=1024,
+    lr=0.1,
+    optim="Adam",
+    random_seed=0,
+    eval_model="train_val_test",
+    log_level="INFO",
+    # eval_every_n_epochs=2,
+    # early_stopping=True,
+    # early_stopping_patience=5,
+    # early_stopping_monitor="MRR",
+    # early_stopping_min_delta=1e-6,
 )
 
 
@@ -141,18 +148,41 @@ def make_experiments():
 
 def run_one(exp: Experiment, num_epochs: int) -> Optional[dict]:
     from dicee.executer import Execute
+    import sys
+    from dicee.scripts.run import get_default_arguments
 
     if exp.run_dir.exists():
         shutil.rmtree(exp.run_dir)
 
-    kwargs = {**BASE}
-    kwargs.update(
-        dataset_dir=DATASETS[exp.dataset], model=exp.model,
-        embedding_dim=exp.embedding_dim, p=exp.p, q=exp.q, r=exp.r,
-        auto_signature=exp.auto_signature, num_epochs=num_epochs,
-        path_to_store_single_run=str(exp.run_dir),
-    )
-    ns = SimpleNamespace(**kwargs)
+    # Build a fully-populated namespace via the same argparse parser that the
+    # CLI uses, so every default is identical to running dicee/scripts/run.py.
+    # Temporarily clear sys.argv so parse_args() picks up no extra flags.
+    _argv, sys.argv = sys.argv, sys.argv[:1]
+    try:
+        ns = get_default_arguments()
+    finally:
+        sys.argv = _argv
+
+    # Apply experiment-level overrides.
+    for k, v in BASE_OVERRIDES.items():
+        setattr(ns, k, v)
+      
+
+    # Apply per-run values.
+    ns.dataset_dir              = DATASETS[exp.dataset]
+    ns.model                    = exp.model
+    ns.embedding_dim            = exp.embedding_dim
+    ns.p                        = exp.p
+    ns.q                        = exp.q
+    ns.r                        = exp.r
+    ns.auto_signature           = exp.auto_signature
+    ns.num_epochs               = num_epochs
+    ns.path_to_store_single_run = str(exp.run_dir)
+    ns.early_stopping = True
+    ns.eval_every_n_epochs = 2
+    ns.early_stopping_patience = 3
+    ns.early_stopping_monitor = 'MRR'
+    ns.early_stopping_min_delta = 1e-6
 
     t0 = time.time()
     try:

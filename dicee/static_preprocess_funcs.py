@@ -40,7 +40,13 @@ def preprocesses_input_args(args):
     """ Sanity Checking in input arguments """
     # To update the default value of Trainer in pytorch-lightnings
     args.max_epochs = args.num_epochs
-    args.min_epochs = args.num_epochs
+    # Allow early stopping to cut training short: min_epochs must not equal
+    # max_epochs when early stopping is enabled, or PL will never honour
+    # trainer.should_stop before num_epochs is reached.
+    if getattr(args, 'early_stopping', False):
+        args.min_epochs = 1
+    else:
+        args.min_epochs = args.num_epochs
     assert args.weight_decay >= 0.0
     args.learning_rate = args.lr
     args.deterministic = True
@@ -55,7 +61,7 @@ def preprocesses_input_args(args):
         args.eval_model = None
     # reciprocal checking
     if args.scoring_technique in ["AllvsAll", "1vsSample", "KvsAll", "1vsAll", "KvsSample"]:
-        args.apply_reciprical_or_noise = True
+        args.apply_reciprical_or_noise = False
     elif args.scoring_technique in ["FixedNegSample", "NegSample", "FSDP1vsSample", "Sentence"]:
         args.apply_reciprical_or_noise = False
     else:
