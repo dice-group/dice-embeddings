@@ -281,7 +281,8 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
 
         Highest K scores and entities
         """
-        relation = torch.arange(0, len(self.relation_to_idx))
+        relation = (torch.arange(0, len(self.relation_to_idx)) if within is None
+                    else torch.tensor([self.relation_to_idx[r] for r in within], dtype=torch.long))
         if isinstance(head_entity, list):
             head_entity = torch.LongTensor([self.entity_to_idx[i] for i in head_entity])
         else:
@@ -315,6 +316,8 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
 
             if hasattr(self.model, "forward_k_vs_all_relations"):
                 batch_scores = self.model.forward_k_vs_all_relations(batch_ht.to(device)).cpu()
+                if within is not None:
+                    batch_scores = batch_scores[:, relation]
             else:
                 # Generate triples (h, r, t) for triple-scoring models.
                 h = h_batch.repeat_interleave(R).to(device)
@@ -327,7 +330,7 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
                 # Store top-k scores and indices
                 topk_scores, topk_idxs = torch.topk(batch_scores, topk, dim=1)
                 scores[i:i + batch_size_ht, :] = topk_scores
-                indices[i:i + batch_size_ht, :] = topk_idxs
+                indices[i:i + batch_size_ht, :] = relation[topk_idxs.cpu()]
             else:
                 # Store all scores
                 start_idx = i * R
