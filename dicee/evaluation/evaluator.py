@@ -690,12 +690,12 @@ class Evaluator:
         """
         self.vocab_preparation(dataset)
 
-        if self.args.scoring_technique in ('NegSample', 'NegSampleMargin'):
+        if self.args.scoring_technique in ('NegSample', 'NegSampleMargin', 'FixedNegSample'):
             return self.evaluate_lp(
                 trained_model, triple_idx,
                 info=f'Evaluate {trained_model.name} on a given dataset'
             )
-        elif self.args.scoring_technique in ['KvsAll', 'KvsSample', 'FSDP1vsSample', '1vsSample', '1vsAll', 'PvsAll', 'CCvsAll']:
+        elif self.args.scoring_technique in ['AllvsAll', 'KvsAll', 'KvsSample', 'FSDP1vsSample', '1vsSample', '1vsAll', 'PvsAll', 'CCvsAll']:
             return self.evaluate_lp_k_vs_all(
                 trained_model, triple_idx,
                 info=f'Evaluate {trained_model.name} on a given dataset',

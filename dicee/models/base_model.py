@@ -237,7 +237,7 @@ class BaseKGELightning(pl.LightningModule):
             self.selected_optimizer = torch.optim.Adam(parameters, lr=self.learning_rate,
                                                        weight_decay=self.weight_decay)
         elif self.optimizer_name == 'Adopt':
-            self.selected_optimizer = ADOPT(parameters, lr=self.learning_rate)
+            self.selected_optimizer = ADOPT(parameters, lr=self.learning_rate, weight_decay=self.weight_decay)
         elif self.optimizer_name == 'AdamW':
             self.selected_optimizer = torch.optim.AdamW(parameters, lr=self.learning_rate,
                                                        weight_decay=self.weight_decay)
@@ -315,7 +315,7 @@ class BaseKGE(BaseKGELightning):
         # Dropouts
         self.input_dp_ent_real = torch.nn.Dropout(self.input_dropout_rate)
         self.input_dp_rel_real = torch.nn.Dropout(self.input_dropout_rate)
-        self.hidden_dropout = torch.nn.Dropout(self.input_dropout_rate)
+        self.hidden_dropout = torch.nn.Dropout(self.hidden_dropout_rate)
         # average minibatch loss per epoch
         self.loss_history = []
         self.byte_pair_encoding = self.args.get("byte_pair_encoding", False)
@@ -541,7 +541,7 @@ class BaseKGE(BaseKGELightning):
             self.normalize_relation_embeddings = self.normalizer_class(self.embedding_dim, affine=False)
             if self.args['scoring_technique'] in ['NegSample', 'FixedNegSample', 'KvsSample', 'FSDP1vsSample']:
                 self.normalize_tail_entity_embeddings = self.normalizer_class(self.embedding_dim, affine=False)
-        elif self.args.get("normalization") is None:
+        elif self.args.get("normalization") in (None, "None"):
             self.normalizer_class = IdentityClass
         else:
             raise NotImplementedError()
@@ -554,7 +554,7 @@ class BaseKGE(BaseKGELightning):
             self.param_init = torch.nn.init.xavier_normal_
         else:
             logger.warning(f'--init_param (***{self.args.get("init_param")}***) not found')
-            self.optimizer_name = IdentityClass
+            self.param_init = IdentityClass
 
     def forward(self, x: Union[torch.LongTensor, Tuple[torch.LongTensor, torch.LongTensor]],
                 y_idx: Optional[torch.LongTensor] = None) -> torch.Tensor:

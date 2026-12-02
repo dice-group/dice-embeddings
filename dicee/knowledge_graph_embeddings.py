@@ -362,7 +362,7 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
 
         scores
         """
-        if within is not None:
+        if within is not None and self.configs.get("byte_pair_encoding"):
             h_encode = self.enc.encode(head_entity[0])
             r_encode = self.enc.encode(relation[0])
             t_encode = self.enc.encode_batch(within)
@@ -388,7 +388,8 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
                              t_encode), dim=1)
             return self.model(x)
         else:
-            tail_entity = torch.arange(0, len(self.entity_to_idx))
+            tail_entity = (torch.arange(0, len(self.entity_to_idx)) if within is None
+                           else torch.tensor([self.entity_to_idx[e] for e in within], dtype=torch.long))
             if isinstance(head_entity, list):
                 head_entity = torch.LongTensor([self.entity_to_idx[i] for i in head_entity])
             else:
@@ -421,14 +422,16 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
                 B = batch_hr.size(0)
 
 
-                # Compute scores and store
-                batch_scores = self.model(batch_hr).view(B, T)
+                # Compute scores against all entities, then keep the requested candidates.
+                batch_scores = self.model(batch_hr).view(B, -1)
+                if within is not None:
+                    batch_scores = batch_scores[:, tail_entity.to(batch_scores.device)]
 
                 if return_indices:
                     # Store top-k scores and indices
                     topk_scores, topk_idxs = torch.topk(batch_scores, topk, dim=1)
                     scores[i:i + batch_size_hr, :] = topk_scores
-                    indices[i:i + batch_size_hr, :] = topk_idxs
+                    indices[i:i + batch_size_hr, :] = tail_entity[topk_idxs.cpu()]
                 else:
                     # Store all scores
                     start_idx = i * T
