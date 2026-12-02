@@ -3,7 +3,6 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 import lightning as pl
-import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -607,6 +606,7 @@ class BaseKGE(BaseKGELightning):
                 elif size_of_input_data == 2:
                     # KvsAll with BPE
                     return self.forward_byte_pair_encoded_k_vs_all(x)
+            raise ValueError(f"Unsupported input shape {tuple(x.shape)} for {type(self).__name__}.forward")
 
     def forward_triples(self, x: torch.LongTensor) -> torch.Tensor:
         """Score a batch of ``(head, relation, tail)`` index triples.
@@ -758,17 +758,17 @@ class BaseKGE(BaseKGELightning):
         rel_emb = F.normalize(rel_emb, p=2, dim=(1, 2))
         return head_ent_emb, rel_emb
 
-    def get_embeddings(self) -> Tuple[np.ndarray, np.ndarray]:
-        """Return the entity and relation embedding matrices as numpy arrays.
+    def get_embeddings(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Return the entity and relation embedding matrices as detached tensors.
 
         Returns
         -------
-        entity_embeddings : numpy.ndarray
+        entity_embeddings : torch.Tensor
             Shape ``(num_entities, embedding_dim)``.
-        relation_embeddings : numpy.ndarray
+        relation_embeddings : torch.Tensor
             Shape ``(num_relations, embedding_dim)``.
         """
-        return self.entity_embeddings.weight.data.data.detach(), self.relation_embeddings.weight.data.detach()
+        return self.entity_embeddings.weight.detach(), self.relation_embeddings.weight.detach()
 
 
 class IdentityClass(torch.nn.Module):

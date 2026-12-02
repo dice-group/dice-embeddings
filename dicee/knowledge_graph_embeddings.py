@@ -134,7 +134,7 @@ class KGE(BaseInteractiveKGE, InteractiveQueryDecomposition, BaseInteractiveTrai
             logger.info(f"{self.enc.decode(tokens)}\t {score}")
 
     # given a string, return is bpe encoded embeddings
-    def eval_lp_performance(self, dataset=List[Tuple[str, str, str]], filtered=True,
+    def eval_lp_performance(self, dataset: List[Tuple[str, str, str]], filtered: bool = True,
                             *, tie_policy=None, tie_seed=None):
         """Evaluate head/tail ranks, inheriting saved tie settings unless overridden.
 
