@@ -4,7 +4,7 @@ on: [push,pull_request]
 jobs:
   build:
 
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.11 builds
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]

@@ -3,7 +3,6 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 import lightning as pl
-import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -237,7 +236,7 @@ class BaseKGELightning(pl.LightningModule):
             self.selected_optimizer = torch.optim.Adam(parameters, lr=self.learning_rate,
                                                        weight_decay=self.weight_decay)
         elif self.optimizer_name == 'Adopt':
-            self.selected_optimizer = ADOPT(parameters, lr=self.learning_rate)
+            self.selected_optimizer = ADOPT(parameters, lr=self.learning_rate, weight_decay=self.weight_decay)
         elif self.optimizer_name == 'AdamW':
             self.selected_optimizer = torch.optim.AdamW(parameters, lr=self.learning_rate,
                                                        weight_decay=self.weight_decay)
@@ -315,7 +314,7 @@ class BaseKGE(BaseKGELightning):
         # Dropouts
         self.input_dp_ent_real = torch.nn.Dropout(self.input_dropout_rate)
         self.input_dp_rel_real = torch.nn.Dropout(self.input_dropout_rate)
-        self.hidden_dropout = torch.nn.Dropout(self.input_dropout_rate)
+        self.hidden_dropout = torch.nn.Dropout(self.hidden_dropout_rate)
         # average minibatch loss per epoch
         self.loss_history = []
         self.byte_pair_encoding = self.args.get("byte_pair_encoding", False)
@@ -360,7 +359,7 @@ class BaseKGE(BaseKGELightning):
         if self.args.get("loss_fn") == "CombinedAdaptiveLSandAdaptiveLR":
             self.loss = CombinedAdaptiveLSandAdaptiveLR()
         if self.args.get("loss_fn") == "AggregatedLSandLR":
-            self.loss = AggregatedLSandLR()
+            self.loss = AggregatedLSandLR(smoothness_ratio=self.args.get("label_smoothing_rate", 0.0), alpha=self.args.get("label_relaxation_alpha", 0.1))
         if self.args.get("loss_fn") == "ACLS":
             self.loss = ACLS()
 
@@ -541,7 +540,7 @@ class BaseKGE(BaseKGELightning):
             self.normalize_relation_embeddings = self.normalizer_class(self.embedding_dim, affine=False)
             if self.args['scoring_technique'] in ['NegSample', 'FixedNegSample', 'KvsSample', 'FSDP1vsSample']:
                 self.normalize_tail_entity_embeddings = self.normalizer_class(self.embedding_dim, affine=False)
-        elif self.args.get("normalization") is None:
+        elif self.args.get("normalization") in (None, "None"):
             self.normalizer_class = IdentityClass
         else:
             raise NotImplementedError()
@@ -554,7 +553,7 @@ class BaseKGE(BaseKGELightning):
             self.param_init = torch.nn.init.xavier_normal_
         else:
             logger.warning(f'--init_param (***{self.args.get("init_param")}***) not found')
-            self.optimizer_name = IdentityClass
+            self.param_init = IdentityClass
 
     def forward(self, x: Union[torch.LongTensor, Tuple[torch.LongTensor, torch.LongTensor]],
                 y_idx: Optional[torch.LongTensor] = None) -> torch.Tensor:
@@ -607,6 +606,7 @@ class BaseKGE(BaseKGELightning):
                 elif size_of_input_data == 2:
                     # KvsAll with BPE
                     return self.forward_byte_pair_encoded_k_vs_all(x)
+            raise ValueError(f"Unsupported input shape {tuple(x.shape)} for {type(self).__name__}.forward")
 
     def forward_triples(self, x: torch.LongTensor) -> torch.Tensor:
         """Score a batch of ``(head, relation, tail)`` index triples.
@@ -758,17 +758,17 @@ class BaseKGE(BaseKGELightning):
         rel_emb = F.normalize(rel_emb, p=2, dim=(1, 2))
         return head_ent_emb, rel_emb
 
-    def get_embeddings(self) -> Tuple[np.ndarray, np.ndarray]:
-        """Return the entity and relation embedding matrices as numpy arrays.
+    def get_embeddings(self) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Return the entity and relation embedding matrices as detached tensors.
 
         Returns
         -------
-        entity_embeddings : numpy.ndarray
+        entity_embeddings : torch.Tensor
             Shape ``(num_entities, embedding_dim)``.
-        relation_embeddings : numpy.ndarray
+        relation_embeddings : torch.Tensor
             Shape ``(num_relations, embedding_dim)``.
         """
-        return self.entity_embeddings.weight.data.data.detach(), self.relation_embeddings.weight.data.detach()
+        return self.entity_embeddings.weight.detach(), self.relation_embeddings.weight.detach()
 
 
 class IdentityClass(torch.nn.Module):

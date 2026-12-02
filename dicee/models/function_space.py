@@ -8,6 +8,26 @@ from .base_model import BaseKGE
 logger = logging.getLogger(__name__)
 
 
+def _two_layer_width(embedding_dim: int, model_name: str) -> int:
+    """Return k such that an embedding holds two k x k layers, i.e. embedding_dim == 2 * k * k.
+
+    Args:
+        embedding_dim: Embedding size.
+        model_name: Model name used in the error message.
+
+    Returns:
+        The layer width k.
+
+    Raises:
+        ValueError: If embedding_dim is not of the form 2 * k * k.
+    """
+    k = int(np.sqrt(embedding_dim // 2))
+    if k < 1 or 2 * k * k != embedding_dim:
+        valid = [2 * i * i for i in range(max(k - 1, 1), k + 3)]
+        raise ValueError(f"{model_name} needs embedding_dim = 2 * k * k (e.g. {valid}), got {embedding_dim}")
+    return k
+
+
 class FMult(BaseKGE):
     """ Learning Knowledge Neural Graphs"""
     """ Learning Neural Networks for Knowledge Graphs"""
@@ -18,16 +38,23 @@ class FMult(BaseKGE):
         self.entity_embeddings = torch.nn.Embedding(self.num_entities, self.embedding_dim)
         self.relation_embeddings = torch.nn.Embedding(self.num_relations, self.embedding_dim)
         self.param_init(self.entity_embeddings.weight.data), self.param_init(self.relation_embeddings.weight.data)
-        self.k = int(np.sqrt(self.embedding_dim // 2))
+        self.k = _two_layer_width(self.embedding_dim, 'FMult')
         self.num_sample = 50
         # self.gamma = torch.rand(self.k, self.num_sample) [0,1) uniform=> worse results
-        self.gamma = torch.randn(self.k, self.num_sample)  # N(0,1)
+        self.register_buffer("gamma", torch.randn(self.k, self.num_sample))  # N(0,1), saved with the model
         # Lazy import
         from scipy.special import roots_legendre
         roots, weights = roots_legendre(self.num_sample)
         self.roots = torch.from_numpy(roots).repeat(self.k, 1).float()  # shape self.k by self.n
         self.weights = torch.from_numpy(weights).reshape(1, -1).float()  # shape 1 by self.n
 
+
+    def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
+        # Checkpoints saved before gamma became a buffer do not contain it.
+        if prefix + "gamma" not in state_dict:
+            logger.warning("FMult checkpoint has no saved gamma; its sample points cannot be recovered and scores will differ.")
+            state_dict[prefix + "gamma"] = self.gamma
+        super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
 
     def compute_func(self, weights: torch.FloatTensor, x) -> torch.FloatTensor:
         n = len(weights)
@@ -63,8 +90,6 @@ class FMult(BaseKGE):
         # t_x = self.compute_func(tail_ent_emb, x=self.gamma)  # batch, \mathbb{R}^k, |\Gamma|
         # out = h_x * r_x * t_x  # batch, \mathbb{R}^k, |gamma|
         # (2) Compute NNs on \Gamma
-        self.gamma=self.gamma.to(head_ent_emb.device)
-
         h_x = self.compute_func(head_ent_emb, x=self.gamma)  # batch, \mathbb{R}^k, |\Gamma|
         t_x = self.compute_func(tail_ent_emb, x=self.gamma)  # batch, \mathbb{R}^k, |\Gamma|
         r_h_x = self.chain_func(weights=rel_ent_emb, x=h_x)  # batch, \mathbb{R}^k, |\Gamma|
@@ -84,7 +109,7 @@ class GFMult(BaseKGE):
         self.entity_embeddings = torch.nn.Embedding(self.num_entities, self.embedding_dim)
         self.relation_embeddings = torch.nn.Embedding(self.num_relations, self.embedding_dim)
         self.param_init(self.entity_embeddings.weight.data), self.param_init(self.relation_embeddings.weight.data)
-        self.k = int(np.sqrt(self.embedding_dim // 2))
+        self.k = _two_layer_width(self.embedding_dim, 'GFMult')
         self.num_sample = 250
         # Lazy import
         from scipy.special import roots_legendre
@@ -275,21 +300,22 @@ class LFMult1(BaseKGE):
 
     def vtp_score(self,h,r,t):
 
-        i_range, j_range = torch.meshgrid(torch.arange(self.embedding_dim),torch.arange(self.embedding_dim))
+        i_range, j_range = torch.meshgrid(torch.arange(self.embedding_dim, device=h.device),
+                                          torch.arange(self.embedding_dim, device=h.device), indexing="ij")
         eps = 10**-6   #for stability reason
         cond = i_range == j_range
 
         p1 = torch.sum(torch.where(cond, torch.zeros_like(cond), torch.sin(i_range - j_range) \
-                                * h[:, i_range] * t[:, j_range] /(eps+i_range - j_range)),dim=(-3,-2,-1)) \
-                                    + torch.sum(h[:, i_range] * t[:, i_range],dim=(-3,-2,-1))# sum on i != j
-        i_1 = torch.arange(1,self.embedding_dim)
+                                * h[:, i_range] * t[:, j_range] /(eps+i_range - j_range)),dim=(-2,-1)) \
+                                    + torch.sum(h * t, dim=-1)  # i != j terms, then the i == j terms
+        i_1 = torch.arange(1, self.embedding_dim, device=h.device)
         p2 = torch.sum(r[:, i_1] * torch.sin(i_1)/(i_1) ,dim=-1) + r[:,0]
 
         s1 = p1*p2
 
         p3 = torch.sum(torch.where(cond, torch.zeros_like(cond), torch.sin(i_range - j_range) \
-                                * r[:, i_range] * t[:, j_range] /(eps+i_range - j_range)),dim=(-3,-2,-1)) \
-                                    + torch.sum(r[:, i_range] * t[:, i_range],dim=(-3,-2,-1))# sum on i != j
+                                * r[:, i_range] * t[:, j_range] /(eps+i_range - j_range)),dim=(-2,-1)) \
+                                    + torch.sum(r * t, dim=-1)  # i != j terms, then the i == j terms
 
         p4 = torch.sum(h[:, i_1] * torch.sin(i_1)/(i_1) ,dim=-1) + h[:,0]
         s2 = p3*p4
@@ -309,9 +335,13 @@ class LFMult(BaseKGE):
         self.name = 'LFMult'
         self.entity_embeddings = torch.nn.Embedding(self.num_entities, self.embedding_dim)
         self.relation_embeddings = torch.nn.Embedding(self.num_relations, self.embedding_dim)
-        self.degree = self.args.get("degree",0)
-        self.m = int(self.embedding_dim/(1+self.degree))
-        self.x_values = torch.linspace(0, 1, 100)
+        self.degree = self.args.get("degree", 1)
+        if self.degree < 1:
+            raise ValueError(f"LFMult needs degree >= 1, got {self.degree}")
+        if self.embedding_dim % (1 + self.degree) != 0:
+            raise ValueError(f"LFMult needs embedding_dim divisible by degree + 1, got {self.embedding_dim} and degree {self.degree}")
+        self.m = self.embedding_dim // (1 + self.degree)
+        self.register_buffer("x_values", torch.linspace(0, 1, 100), persistent=False)
 
     def forward_triples(self, idx_triple): # idx_triplet = (h_idx, r_idx, t_idx) #change this to the forward_triples
 

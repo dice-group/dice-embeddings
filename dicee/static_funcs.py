@@ -406,29 +406,29 @@ def load_model_ensemble(path_of_experiment_folder: str) -> Tuple[BaseKGE, Tuple[
     """
     logger.info('Constructing Ensemble of models...')
     start_time = time.time()
-    # (1) Detect models under given path.
-    paths_for_loading = glob.glob(path_of_experiment_folder + '/model*')
+    # (1) Detect model checkpoints (files only; e.g. models_n_epochs/ is a directory).
+    paths_for_loading = sorted(p for p in glob.glob(path_of_experiment_folder + '/model*.pt') if os.path.isfile(p))
     logger.info(f'{len(paths_for_loading)} models...')
     if len(paths_for_loading) == 0:
         raise ValueError(f"No model files found under {path_of_experiment_folder}")
     num_of_models = len(paths_for_loading)
     weights = None
     # (2) Accumulate parameters of detected models.
-    while len(paths_for_loading):
-        p = paths_for_loading.pop()
+    for p in paths_for_loading:
         logger.info(f'Model: {p}...')
         if weights is None:
             weights = torch.load(p, torch.device('cpu'))
         else:
-            five_weights = torch.load(p, torch.device('cpu'))
-            # (2.1) Accumulate model parameters
-            for k, _ in weights.items():
-                if 'weight' in k:
-                    weights[k] = (weights[k] + five_weights[k])
+            other_weights = torch.load(p, torch.device('cpu'))
+            # (2.1) Accumulate every floating-point tensor (weights, biases, norm statistics).
+            # Integer buffers such as BatchNorm's num_batches_tracked are kept from the first model.
+            for k, v in weights.items():
+                if torch.is_floating_point(v):
+                    weights[k] = v + other_weights[k]
     # (3) Normalize parameters.
-    for k, _ in weights.items():
-        if 'weight' in k:
-            weights[k] /= num_of_models
+    for k, v in weights.items():
+        if torch.is_floating_point(v):
+            weights[k] = v / num_of_models
     # (4) Insert (3) into model
     # (4.1) Load report and configuration to initialize model.
     configs = load_json(path_of_experiment_folder + '/configuration.json')
@@ -452,12 +452,13 @@ def load_model_ensemble(path_of_experiment_folder: str) -> Tuple[BaseKGE, Tuple[
     # TODO: CD: We do not need to keep the mapping in memory
     # TODO:CD: Deprecate the pickle usage for data serialization.
 
+    # Same per-column dtype as load_model, so numeric-looking names stay strings.
     entity_to_idx = {v["entity"]: k for k, v in
-                     pd.read_csv(f"{path_of_experiment_folder}/entity_to_idx.csv", index_col=0).to_dict(
-                         orient='index').items()}
+                     pd.read_csv(f"{path_of_experiment_folder}/entity_to_idx.csv", index_col=0,
+                                 dtype={'entity': str}).to_dict(orient='index').items()}
     relation_to_idx = {v["relation"]: k for k, v in
-                     pd.read_csv(f"{path_of_experiment_folder}/relation_to_idx.csv", index_col=0).to_dict(
-                         orient='index').items()}
+                     pd.read_csv(f"{path_of_experiment_folder}/relation_to_idx.csv", index_col=0,
+                                 dtype={'relation': str}).to_dict(orient='index').items()}
 
     assert isinstance(entity_to_idx, dict)
     assert isinstance(relation_to_idx, dict)

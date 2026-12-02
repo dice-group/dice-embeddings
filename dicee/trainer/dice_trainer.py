@@ -25,6 +25,7 @@ from dicee.callbacks import (
 )
 from dicee.dataset_classes import construct_dataset
 from dicee.knowledge_graph import KG
+from dicee.losses.custom_losses import dataset_label_smoothing_rate
 from dicee.models.base_model import BaseKGE
 from dicee.static_funcs import select_model, timeit
 from dicee.weight_averaging import AMWA, ASWA, EMA, SWA, SWAG, TWA
@@ -322,6 +323,10 @@ class DICE_Trainer:
         return model, form_of_labelling
 
     @timeit
+    def _dataset_label_smoothing_rate(self) -> float:
+        """Smoothing for dataset targets; zero when ``loss_fn`` already smooths them."""
+        return dataset_label_smoothing_rate(getattr(self.args, "loss_fn", None), self.args.label_smoothing_rate)
+
     def init_dataloader(self, dataset: torch.utils.data.Dataset) -> torch.utils.data.DataLoader:
         logger.info('Initializing Dataloader...')
         # https://pytorch.org/docs/stable/data.html#multi-process-data-loading
@@ -363,7 +368,7 @@ class DICE_Trainer:
                                               strict_negative_sampling=getattr(self.args, "strict_negative_sampling", False),
                                               adversarial_temperature=getattr(self.args, "adversarial_temperature", None),
                                               neg_ratio=self.args.neg_ratio,
-                                              label_smoothing_rate=self.args.label_smoothing_rate,
+                                              label_smoothing_rate=self._dataset_label_smoothing_rate(),
                                               byte_pair_encoding=self.args.byte_pair_encoding,
                                               block_size=self.args.block_size,
                                               sort_train_set=sort_train_set)
@@ -389,7 +394,7 @@ class DICE_Trainer:
                                               strict_negative_sampling=getattr(self.args, "strict_negative_sampling", False),
                                               adversarial_temperature=getattr(self.args, "adversarial_temperature", None),
                                               neg_ratio=self.args.neg_ratio,
-                                              label_smoothing_rate=self.args.label_smoothing_rate,
+                                              label_smoothing_rate=self._dataset_label_smoothing_rate(),
                                               byte_pair_encoding=self.args.byte_pair_encoding,
                                               block_size=self.args.block_size,
                                               seed=self.args.random_seed,
@@ -512,7 +517,7 @@ class DICE_Trainer:
                                   form_of_labelling=form_of_labelling,
                                   scoring_technique=self.args.scoring_technique,
                                   neg_ratio=self.args.neg_ratio,
-                                  label_smoothing_rate=self.args.label_smoothing_rate)))
+                                  label_smoothing_rate=self._dataset_label_smoothing_rate())))
 
             res = self.evaluator.eval_with_data(dataset=dataset, trained_model=model, triple_idx=test_set_for_i_th_fold,
                                                 form_of_labelling=form_of_labelling)

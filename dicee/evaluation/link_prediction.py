@@ -56,62 +56,18 @@ def evaluate_link_prediction_performance(
     Returns:
         Dictionary with H@1, H@3, H@10, and MRR metrics.
     """
-    ranker = FilteredRanker(tie_policy, tie_seed)
-    model.model.eval()
-    hits = {}
-    reciprocal_ranks = []
-    num_entities = model.num_entities
-
-    all_entities = torch.arange(0, num_entities).long()
-    all_entities = all_entities.reshape(len(all_entities),)
-
-    for i in tqdm(range(0, len(triples))):
-        data_point = triples[i]
-        str_h, str_r, str_t = data_point[0], data_point[1], data_point[2]
-
-        h = model.get_entity_index(str_h)
-        r = model.get_relation_index(str_r)
-        t = model.get_entity_index(str_t)
-
-        # Predict missing tails
-        x = torch.stack((
-            torch.tensor(h).repeat(num_entities,),
-            torch.tensor(r).repeat(num_entities,),
-            all_entities
-        ), dim=1)
-        predictions_tails = model.model.forward_triples(x)
-
-        # Predict missing heads
-        x = torch.stack((
-            all_entities,
-            torch.tensor(r).repeat(num_entities,),
-            torch.tensor(t).repeat(num_entities)
-        ), dim=1)
-        if hasattr(model.model, "forward_k_vs_all_heads"):
-            predictions_heads = model.model.forward_k_vs_all_heads(torch.tensor([[r, t]])).flatten().cpu()
-        else:
-            predictions_heads = model.model.forward_triples(x)
-        del x
-
-        # Compute filtered ranks
-        filt_tails = [model.entity_to_idx[i] for i in er_vocab[(str_h, str_r)]]
-        filt_heads = [model.entity_to_idx[i] for i in re_vocab[(str_r, str_t)]]
-
-        filt_tail_entity_rank = ranker.rank(predictions_tails, t, filt_tails)
-        filt_head_entity_rank = ranker.rank(predictions_heads, h, filt_heads)
-
-        rr = 1.0 / filt_head_entity_rank + (1.0 / filt_tail_entity_rank)
-        reciprocal_ranks.append(rr)
-
-        # Compute Hit@N
-        accumulate_bidirectional_hits(hits, filt_head_entity_rank, filt_tail_entity_rank)
-
-    return compute_metrics_from_ranks(
-        ranks=[],  # Not used directly
-        num_triples=len(triples),
-        hits_dict=hits,
-        scale_factor=2
-    ) | {'MRR': sum(reciprocal_ranks) / (float(len(triples) * 2))}
+    entity_to_idx, relation_to_idx = model.entity_to_idx, model.relation_to_idx
+    triple_idx = np.array([(entity_to_idx[h], relation_to_idx[r], entity_to_idx[t]) for h, r, t in triples],
+                          dtype=np.int64).reshape(-1, 3)
+    # Only the queries being evaluated need filters; convert them to the indexed form evaluate_lp expects.
+    idx_er_vocab, idx_re_vocab = {}, {}
+    for (h, r, t), (h_idx, r_idx, t_idx) in zip(triples, triple_idx.tolist()):
+        idx_er_vocab[(h_idx, r_idx)] = [entity_to_idx[e] for e in er_vocab[(h, r)]]
+        idx_re_vocab[(r_idx, t_idx)] = [entity_to_idx[e] for e in re_vocab[(r, t)]]
+    return evaluate_lp(model.model, triple_idx, num_entities=model.num_entities,
+                       er_vocab=idx_er_vocab, re_vocab=idx_re_vocab,
+                       info="Evaluate link prediction performance",
+                       tie_policy=tie_policy, tie_seed=tie_seed)
 
 
 @torch.no_grad()

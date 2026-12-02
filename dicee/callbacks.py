@@ -490,7 +490,7 @@ class PeriodicEvalCallback(AbstractCallback):
 
         # Skip evaluation if default model already covers all eval splits and it's the final epoch
         if self.epoch_counter == self.max_epochs:
-            default_splits = set(self.default_eval_model.split('_'))
+            default_splits = set((self.default_eval_model or '').split('_'))
             required_splits = set(self.n_epochs_eval_model.split('_'))
             if required_splits.issubset(default_splits):
                 return
@@ -847,7 +847,7 @@ class LRScheduler(AbstractCallback):
             er_vocab=(trainer.dataset.er_vocab if isinstance(trainer.dataset.er_vocab, dict)
                       else trainer.dataset.er_vocab.result()),
             weights=self.ensemble_weights,
-            batch_size=trainer.num_training_batches,
+            batch_size=model.args.get("batch_size", 512),
             weighted_averaging=self.weighted_ensemble,
             **evaluation_tie_options(model.args)
             )
