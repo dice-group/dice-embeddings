@@ -121,6 +121,9 @@ class FixedNegSampleDataset(WorkerDataset):
         Number of negative samples per positive triple (default ``1``).
     label_smoothing_rate : float, optional
         Label smoothing coefficient (default ``0.0``).
+    seed : int, optional
+        Seeds a local generator for the negatives and their shuffle, leaving
+        the global RNG untouched. ``None`` draws from the global RNG.
     """
 
     def __init__(
@@ -154,21 +157,16 @@ class FixedNegSampleDataset(WorkerDataset):
     def _precompute_negatives(self) -> None:
         """Vectorized pre-computation of negative triples."""
         n = self.length
-
-        # Set the random seed for reproducibility if provided
-        if self.seed is not None:
-            torch.manual_seed(self.seed)
-            if torch.cuda.is_available():
-                torch.cuda.manual_seed_all(self.seed)
+        generator = None if self.seed is None else torch.Generator().manual_seed(self.seed)
 
         neg_triples_list = []
         for _ in range(self.neg_sample_ratio):
             # Decide which position to corrupt per triple: 0=head, 1=tail
             # Only corrupt entities (head or tail), not relations, for link prediction
-            corruption_choice = torch.randint(0, 2, (n,), dtype=torch.long)
+            corruption_choice = torch.randint(0, 2, (n,), dtype=torch.long, generator=generator)
 
             # Random entities to corrupt with
-            corr_entities = torch.randint(0, self.num_entities, (n,), dtype=torch.long)
+            corr_entities = torch.randint(0, self.num_entities, (n,), dtype=torch.long, generator=generator)
 
             # Build negative triples vectorized
             neg_triples = self.train_triples.clone()
@@ -196,7 +194,7 @@ class FixedNegSampleDataset(WorkerDataset):
         self.labels = torch.cat([pos_labels, neg_labels], dim=0)
 
         # Shuffle positives and negatives together to ensure mixed batches
-        shuffle_indices = torch.randperm(len(self.train_set))
+        shuffle_indices = torch.randperm(len(self.train_set), generator=generator)
         self.train_set = self.train_set[shuffle_indices]
         self.labels = self.labels[shuffle_indices]
 
@@ -228,6 +226,12 @@ class TriplePredictionDataset(WorkerDataset):
         Number of negative samples per positive triple (default ``1``).
     label_smoothing_rate : float, optional
         Label smoothing coefficient (default ``0.0``).
+    seed : int, optional
+        Kept for backward compatibility and not used. Negatives are drawn from
+        the global RNG in ``collate_fn``, which ``Execute`` seeds once
+        (``seed_everything(random_seed, workers=True)``) and PyTorch reseeds
+        per DataLoader worker and epoch. Constructing a dataset no longer
+        resets the global RNG.
     """
 
     def __init__(
@@ -244,13 +248,7 @@ class TriplePredictionDataset(WorkerDataset):
         self.label_smoothing_rate = torch.tensor(label_smoothing_rate)
         self.neg_sample_ratio = torch.tensor(neg_sample_ratio)
 
-        # Set the random seed for reproducibility if provided
         self.seed = seed
-        if self.seed is not None:
-            torch.manual_seed(self.seed)
-            if torch.cuda.is_available():
-                torch.cuda.manual_seed_all(self.seed)
-            np.random.seed(self.seed)
 
         if sort_train_set:
             # Sort by (head, relation, tail) to ensure order-independent training.

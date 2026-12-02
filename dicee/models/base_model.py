@@ -359,7 +359,7 @@ class BaseKGE(BaseKGELightning):
         if self.args.get("loss_fn") == "CombinedAdaptiveLSandAdaptiveLR":
             self.loss = CombinedAdaptiveLSandAdaptiveLR()
         if self.args.get("loss_fn") == "AggregatedLSandLR":
-            self.loss = AggregatedLSandLR()
+            self.loss = AggregatedLSandLR(smoothness_ratio=self.args.get("label_smoothing_rate", 0.0), alpha=self.args.get("label_relaxation_alpha", 0.1))
         if self.args.get("loss_fn") == "ACLS":
             self.loss = ACLS()
 
