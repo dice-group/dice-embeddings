@@ -15,7 +15,7 @@ from .helpers import tiny_graph, write_graph, write_manifest
 
 
 def research_rank(v: torch.Tensor, target: int, mask: torch.Tensor) -> int:
-    """``lockbox-v5-runtime/lb5_eval.rank``: the pessimistic rank of the thesis runs."""
+    """``lockbox-v5-runtime/lb5_eval.rank``: the pessimistic rank of the reference runs."""
     return int(((v >= v[target]) & mask).sum())
 
 

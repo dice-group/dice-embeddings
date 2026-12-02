@@ -1,7 +1,7 @@
 {
  "format": "proofpfn-graph-manifest-v2",
  "name": "heldout44",
- "about": "The held-out collection of the thesis: 44 graphs outside the standard suites, 16 published graphs and 28 graphs converted from public sources. The test file of each graph holds the 1,000 test facts that the collection sampled, and every row is ranked in both directions. File SHA-256 and size from the manifest of the collection; counts from the graph files.",
+ "about": "The held-out collection: 44 graphs outside the standard suites, 16 published graphs and 28 graphs converted from public sources. The test file of each graph holds the 1,000 test facts that the collection sampled, and every row is ranked in both directions. File SHA-256 and size from the manifest of the collection; counts from the graph files.",
  "sample_rule": "first-1000",
  "sources": {
   "inputs/fresh-v1/MANIFEST.json (the manifest of the collection, KGs/fresh-v1/MANIFEST.json)": "7b2e21fb24831078406ae81c398ec5b9ce238eb57a16d8c1c99f29910b6b204c"

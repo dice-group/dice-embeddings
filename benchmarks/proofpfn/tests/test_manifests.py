@@ -139,7 +139,7 @@ def build_heldout44(collection: Mapping[str, Any], counts: Mapping[str, Mapping[
                            sha256={s: g['sha256'][s] for s in mf.SPLITS}, content_sha256={},
                            counts={k: counts[name][k] for k in mf.COUNTS}))
     assert len(graphs) == 44
-    about = ('The held-out collection of the thesis: 44 graphs outside the standard suites, 16 published graphs and 28 graphs converted from '
+    about = ('The held-out collection: 44 graphs outside the standard suites, 16 published graphs and 28 graphs converted from '
              'public sources. The test file of each graph holds the 1,000 test facts that the collection sampled, and every row is ranked in '
              'both directions. File SHA-256 and size from the manifest of the collection; counts from the graph files.')
     return dict(format=mf.FORMAT, name='heldout44', about=about, sample_rule='first-1000', sources=dict(sources), graphs=graphs)

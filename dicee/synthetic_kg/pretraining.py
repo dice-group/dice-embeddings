@@ -23,7 +23,7 @@ state, EMA, history; every ``save_every`` updates and at the end), ``progress.js
 exclusively while it trains. A run whose folder holds a ``last.pt`` resumes from it; the result equals the uninterrupted
 run on the same torch version and device.
 
-This is the training loop of the thesis runs. dicee's trainers are not used: an update trains on its own generated graph, which their datasets do not express.
+This is the training loop of the reference runs. dicee's trainers are not used: an update trains on its own generated graph, which their datasets do not express.
 """
 import json
 import logging

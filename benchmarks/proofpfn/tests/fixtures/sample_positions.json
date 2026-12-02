@@ -1,5 +1,5 @@
 {
- "about": "The first-1000 sample on the test split of three public graphs, as the evaluation of the thesis ranked them. positions_sha256: SHA-256 of the sampled positions as int64 little-endian, in order.",
+ "about": "The first-1000 sample on the test split of three public graphs, as the reference evaluation ranked them. positions_sha256: SHA-256 of the sampled positions as int64 little-endian, in order.",
  "graphs": {
   "FB15k-237": {
    "manifest": "dev121",

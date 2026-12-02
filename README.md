@@ -748,7 +748,7 @@ evaluation protocol, training and the corrected defects.
 [ProofPFN](docs/proofpfn.md) pretrains ULTRA only on knowledge graphs of a synthetic
 prior, for zero-shot link prediction on real graphs. Presets cover its eleven model variants, and
 the benchmark ranks the test facts of the 54 graphs of the standard zero-shot suite.
-Regression pins keep the worlds, the world orders and the initial weights of the thesis
+Regression pins keep the worlds, the world orders and the initial weights of the reference
 runs fixed.
 
 <details>
@@ -771,7 +771,7 @@ python -m dicee --model PCUltra --dataset_dir KGs/UMLS \
 ```
 
 The [ProofPFN guide](docs/proofpfn.md) covers the model variants, resume, the checkpoint format,
-the evaluation on worlds of the prior and the reproduction of the thesis results.
+the evaluation on worlds of the prior and the reproduction of the reference results.
 
 </details>
 

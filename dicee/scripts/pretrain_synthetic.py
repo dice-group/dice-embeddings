@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest='command', required=True)
     train = commands.add_parser('train', help='pretrain one variant and seed; a folder with a last.pt resumes its run')
     train.add_argument('--variant', required=True, choices=tuple(VARIANTS), help='the model variant')
-    train.add_argument('--seed', type=int, required=True, help='the run seed (the thesis runs: 42, 43, 44)')
+    train.add_argument('--seed', type=int, required=True, help='the run seed (the reference runs: 42, 43, 44)')
     train.add_argument('--out', required=True, help='the run folder')
     train.add_argument('--workers', type=int, default=DEFAULTS['workers'],
                        help='worker processes that prepare the worlds ahead; 0 prepares them in this process (default: %(default)s)')

@@ -5,7 +5,7 @@
   with the label ``NAME.seed<S>``, and a template without it one system with the label ``NAME``.
 - ``Reference``: TRIX (``trix``) or ULTRA-3g (``ultra3g``), the released checkpoints, pinned by their SHA-256.
 - ``OfficialFlock`` (``flock``): the released Flock checkpoint at the graph's official walk count with the official
-  passes and sampling seed 42 (``flock_setting``). With ``one_microbatch`` (the setting of the thesis runs) the passes
+  passes and sampling seed 42 (``flock_setting``). With ``one_microbatch`` (the setting of the reference runs) the passes
   of one query run as one microbatch of the walk sampler; without it they run one after another (the same law, other
   walks).
 
@@ -357,7 +357,7 @@ class OfficialFlock(Reference):
     """Flock at its official test-time setting (label ``flock``, checkpoint ``flock/flock_entity.pth``).
 
     Attributes:
-        one_microbatch: Run the passes of one query as one microbatch of the walk sampler (the setting of the thesis runs).
+        one_microbatch: Run the passes of one query as one microbatch of the walk sampler (the setting of the reference runs).
     """
 
     one_microbatch: bool = True

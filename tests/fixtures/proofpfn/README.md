@@ -1,6 +1,6 @@
 # Regression pins of the ProofPFN tests
 
-`pins.json` holds values that the package computes itself. They keep the worlds of the thesis runs fixed.
+`pins.json` holds values that the package computes itself. They keep the worlds of the reference runs fixed.
 
 | Section | Content | Used by |
 |---|---|---|
@@ -12,7 +12,7 @@
 | `gate` | sizes, row order and Flock setting of the three graphs of `benchmarks/proofpfn/tests/fixtures/gate.json` | `benchmarks/proofpfn/tests/test_data.py`, `test_systems.py` |
 
 - The pins were recorded at commit `ea33c28b`. At that commit the code passed the golden tests against the research
-  code of the thesis runs, and each pin was compared with the golden value that it replaces.
+  code of the reference runs, and each pin was compared with the golden value that it replaces.
 - Digests are SHA-256. A tensor digest hashes, for each key in sorted order, the key, the shape and type, and the bytes
   (`dicee/synthetic_kg/digests.py`).
 - The pinned training updates are bitwise only for torch 2.5.1 with AVX-512 CPU kernels and 2 threads. Elsewhere these

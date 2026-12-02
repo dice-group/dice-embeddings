@@ -1,6 +1,6 @@
 # Evaluation protocol
 
-This document states how the [ProofPFN benchmark](README.md) ranks a graph. The thesis runs used these rules.
+This document states how the [ProofPFN benchmark](README.md) ranks a graph. The reference runs used these rules.
 
 ## Graph
 

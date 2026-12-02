@@ -26,7 +26,7 @@ ULTRA-M       mixed                                                binary      o
 
 The world families have the code names ``plain``, ``structured``, ``statistical``, ``categorical2``, ``attr2``, ``rec1``
 and ``list1`` (``priors.FAMILY_TITLES`` gives their titles). The mixture strings, the order names and the code names
-fix the worlds and their order, so they stay as the thesis runs had them. The variants of one prior have the same
+fix the worlds and their order, so they stay as the reference runs had them. The variants of one prior have the same
 world order per seed; the order of the real prior is the same for every seed. The presets pin the order digests of
 seeds 42, 43 and 44.
 """
@@ -41,7 +41,7 @@ from .priors import FamilySpec, PriorConfig
 from .streams import initial_seed
 
 SEEDS = (42, 43, 44)
-"""The seeds of the thesis runs."""
+"""The seeds of the reference runs."""
 
 ULTRA_DIM = 64
 ULTRA_LAYERS = 6

@@ -254,7 +254,7 @@ class PCUltra(ULTRA):
     name = 'PCUltra'
     graph_filename = 'pcultra_graph.pt'
     checkpoint_hint = ("PCUltra requires ULTRA's tensors with six-row relation tables in the relation model; "
-                       'the thesis checkpoints have ultra_dim=64 and ultra_num_layers=6')
+                       'the reference checkpoints have ultra_dim=64 and ultra_num_layers=6')
 
     def __init__(self, args: dict[str, Any]):
         super().__init__({**args, 'ultra_relation_weighting': 'normalized', 'ultra_pair_channels': 'on'})

@@ -48,7 +48,7 @@ internal error ends with a traceback and exit code 1.
 | Manifest | Graphs | Hashes checked before a graph loads | Test rows |
 |---|---|---|---|
 | `ultra54` | the 54 graphs of the standard zero-shot suite, built under the official ULTRA conventions; views `trans` (13), `ind_e` (18), `ind_er` (23) | file SHA-256 of the three splits, counts | all |
-| `heldout44` | the 44 graphs of the held-out collection of the thesis; views `published` (16) and `converted` (28, from public sources) | file SHA-256 of the three splits, counts | all 1,000 of each test file, which holds the sample of the collection |
+| `heldout44` | the 44 graphs of the held-out collection; views `published` (16) and `converted` (28, from public sources) | file SHA-256 of the three splits, counts | all 1,000 of each test file, which holds the sample of the collection |
 
 The graph files are not in the repository. A manifest names each folder relative to `--data-root`, with `train.txt`,
 `valid.txt` and `test.txt` (three whitespace-separated names per line). `--set` also takes the path of a manifest file
@@ -74,7 +74,7 @@ of equal length: `index` (the position in `test.txt`), `head` (a head query) and
 `prior` scores checkpoints on intact worlds of the synthetic prior that no training order reaches: up to 100 worlds
 (`--per-family`) of each of the families `rec1`, `attr2`, `list1`, `categorical2` and `plain` (`--families`). It prints
 the MRR per family and model name and writes the record to `--out`, with the values per world
-([PROTOCOL.md](PROTOCOL.md), section Worlds of the prior). The thesis uses it for the structural null: PCUltra-S against
+([PROTOCOL.md](PROTOCOL.md), section Worlds of the prior). It serves the structural null: PCUltra-S against
 PCUltra-N.
 
 ## Tests

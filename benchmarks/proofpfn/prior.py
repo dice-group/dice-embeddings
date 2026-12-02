@@ -1,7 +1,7 @@
 """Evaluation on fresh worlds of the synthetic prior: how well pretrained models answer the queries of worlds that no
 training order reaches.
 
-The thesis uses it for the structural null: the model trained on the intact prior (PCUltra-S) against the model
+It serves the structural null: the model trained on the intact prior (PCUltra-S) against the model
 trained with four families rewired (PCUltra-N), on intact worlds of each family.
 
 - Worlds: intact worlds of S's prior, seed 42, at held-out indices: the hook indices from rec1 8,810,000 (S's

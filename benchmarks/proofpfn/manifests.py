@@ -6,7 +6,7 @@ before it loads:
 - ``ultra54``: the 54 zero-shot graphs of the standard suite, built under the official ULTRA conventions, with their
   suite ids (the keys of Flock's walk table), file hashes and counts. Views: the suite groups ``trans``, ``ind_e`` and
   ``ind_er``. Every test row is ranked.
-- ``heldout44``: the 44 graphs of the held-out collection of the thesis, with file hashes and counts. Views:
+- ``heldout44``: the 44 graphs of the held-out collection, with file hashes and counts. Views:
   ``published`` (16 graphs) and ``converted`` (28 graphs from public sources). Each test file holds the 1,000 sampled
   test facts of the collection, and every row is ranked.
 

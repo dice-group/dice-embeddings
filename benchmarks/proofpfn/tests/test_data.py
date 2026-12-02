@@ -83,7 +83,7 @@ def test_gate_graphs_give_their_pinned_rows(name):
 
 @pytest.mark.parametrize('name', ['FB15k-237', 'YAGO3-10', 'FB15k'])
 def test_sampled_graphs_give_the_recorded_sample(name, tmp_path):
-    """The first-1000 rule on the test split of three public graphs gives the recorded sample of the thesis evaluation
+    """The first-1000 rule on the test split of three public graphs gives the recorded sample of the reference evaluation
     (``fixtures/sample_positions.json``)."""
     record = fixture('sample_positions.json')['graphs'][name]
     folder = mf.REPO / 'KGs' / record['key']

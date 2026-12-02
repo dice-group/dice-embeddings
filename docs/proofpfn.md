@@ -73,8 +73,8 @@ PCUltra computes in another way than `ULTRA` with the two options, with the same
 
 ## Model variants
 
-A model variant is an architecture and its training worlds. `dicee/synthetic_kg/variants.py` holds the variants of the
-thesis as presets. Each preset fixes the prior, the two ULTRA options and the target.
+A model variant is an architecture and its training worlds. `dicee/synthetic_kg/variants.py` holds the reference
+variants as presets. Each preset fixes the prior, the two ULTRA options and the target.
 
 | Variant | Model | Training worlds | Target |
 |---|---|---|---|
@@ -98,7 +98,7 @@ The synthetic prior is a mixture of seven world families (`priors.FAMILY_TITLES`
 | Record | `rec1` | 0.0900 |
 | List | `list1` | 0.1000 |
 
-- Every variant trains ULTRA with dimension 64 and 6 layers. The seeds of the thesis are 42, 43 and 44.
+- Every variant trains ULTRA with dimension 64 and 6 layers. The reference seeds are 42, 43 and 44.
 - The variants of one prior train on the same worlds in the same order for each seed. The order of the real worlds is
   the same for every seed.
 - The structural null swaps the tails of fact pairs within each relation of a world, before the observation (swap
@@ -147,7 +147,7 @@ Files of a run folder:
 | `progress.json` | the last logged update, every 50 updates and at the end |
 | `.lock` | the lock that the training process holds while it trains |
 
-The thesis models are the EMA weights of update 24,000.
+The reference models are the EMA weights of update 24,000.
 
 ### Resume
 
@@ -180,8 +180,8 @@ dicee_pretrain_synthetic sources --graphs KGs --out data/real-sources
   `recipe.REAL_SOURCE_CONTENT_SHA256`). The command refuses split files with other triples and writes nothing then.
 - Give the folder to a run with `--real_sources` or with the environment variable `PROOFPFN_REAL_SOURCES`. Before
   training, the run checks the content of each file. `run.json` records the SHA-256 of each file.
-- The repository holds none of the three graphs. Check the licence of each graph at its upstream source: FB15k-237
-  (Toutanova and Chen, 2015), WN18RR (Dettmers et al., 2018) and CoDEx-M (Safavi and Koutra, 2020).
+- The repository holds none of the three graphs. Check the licence of each graph at its upstream source: FB15k-237,
+  WN18RR and CoDEx-M.
 
 ### Devices and determinism
 
@@ -229,9 +229,9 @@ with torch.no_grad():
 - The `dicee` command line loads a checkpoint with `--ultra_checkpoint`, for `--model PCUltra` or for `--model ULTRA`
   with the two options ([ULTRA](ultra.md#relation-graph-options)).
 
-### Checkpoints of the thesis
+### Reference checkpoints
 
-The thesis has 33 models: the eleven variants with the seeds 42, 43 and 44. Each is the EMA checkpoint of update 24,000
+There are 33 reference models: the eleven variants with the seeds 42, 43 and 44. Each is the EMA checkpoint of update 24,000
 of its run (`export-24000-ema.pt`). The checkpoints are not in the repository.
 
 ## Zero-shot evaluation
@@ -253,7 +253,7 @@ python -m benchmarks.proofpfn run --set ultra54 --out rows \
 | Graph set | Graphs |
 |---|---|
 | `ultra54` | the 54 graphs of the standard zero-shot suite, in the views `trans`, `ind_e` and `ind_er` |
-| `heldout44` | the 44 graphs of the held-out collection of the thesis, in the views `published` and `converted` |
+| `heldout44` | the 44 graphs of the held-out collection, in the views `published` and `converted` |
 
 - A model is `--model NAME=TEMPLATE`. The template names a checkpoint. With `{seed}`, the benchmark fills in the seeds
   of `--seeds` (default 42, 43 and 44) and labels each checkpoint `NAME.seed<S>`.
@@ -266,15 +266,15 @@ python -m benchmarks.proofpfn run --set ultra54 --out rows \
   [ULTRA](ultra.md), [TRIX](trix.md), [Flock](flock.md).
 - A result file holds the ranks of its graph and its metrics: MRR and Hits@1, 3 and 10 for both directions, for the
   tail queries and for the head queries.
-- The thesis tables give, per graph set, the mean over the graphs of the MRR of both directions, and then the mean and
+- The reported value of a graph set is the mean over the graphs of the MRR of both directions, and then the mean and
   the sample standard deviation over the three seeds.
 - The graph files are not in the repository. A manifest names each folder and the SHA-256 of its three split files,
   and a graph with another hash does not load.
 
 ### Worlds of the prior
 
-The command `prior` scores checkpoints on intact worlds of the synthetic prior that no training order reaches. The
-thesis uses it for the structural null: PCUltra-S against PCUltra-N.
+The command `prior` scores checkpoints on intact worlds of the synthetic prior that no training order reaches. It
+serves the structural null: PCUltra-S against PCUltra-N.
 
 ```bash
 python -m benchmarks.proofpfn prior --model 'PCUltra-S=runs/PCUltra-S/{seed}/export-24000-ema.pt' \
@@ -334,8 +334,8 @@ python -m pytest tests/test_ultra_relation_options.py tests/test_graph_attach.py
 
 ## Known limits
 
-- CUDA results can differ between GPU types and torch versions. On another GPU than the one of the thesis runs, a
+- CUDA results can differ between GPU types and torch versions. On another GPU than the one of the reference runs, a
   rank can differ by a few places where two candidates have nearly equal scores.
-- The graph files of the benchmark, the real source graphs and the checkpoints of the thesis are not in the repository.
-- TRIX and Flock trained on the prior, the external baselines (KGPFN, MERIT, AnyBURL) and the fine-tuning study of the
-  thesis are not part of this package.
+- The graph files of the benchmark, the real source graphs and the reference checkpoints are not in the repository.
+- TRIX and Flock trained on the prior, the external baselines (KGPFN, MERIT, AnyBURL) and the fine-tuning study
+  are not part of this package.
