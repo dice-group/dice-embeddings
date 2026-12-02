@@ -142,7 +142,8 @@ class NodeTrainer:
                 new_batch_size, _ = find_good_batch_size(
                     self.train_dataset_loader,
                     _training_step_fn,
-                    device=device
+                    device=device,
+                    preserve_state=[self.model, self.optimizer],
                 )
             else:
                 # safe fallback (NOT zero)
@@ -209,14 +210,9 @@ class NodeTrainer:
 
                 if hasattr(tqdm_bar, 'set_description_str'):
                     tqdm_bar.set_description_str(f"Epoch:{epoch + 1}")
-                    if i > 0:
-                        tqdm_bar.set_postfix_str(
-                            f"batch={i}/{num_of_batches}, loss_step={batch_loss:.5f}, loss_epoch={epoch_loss / i:.5f}"
-                        )
-                    else:
-                        tqdm_bar.set_postfix_str(
-                            f"loss_step={batch_loss:.5f}, loss_epoch={batch_loss:.5f}"
-                        )
+                    tqdm_bar.set_postfix_str(
+                        f"batch={i + 1}/{num_of_batches}, loss_step={batch_loss:.5f}, loss_epoch={epoch_loss / (i + 1):.5f}"
+                    )
 
             avg_epoch_loss = epoch_loss / num_of_batches
 

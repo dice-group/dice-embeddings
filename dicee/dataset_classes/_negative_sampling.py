@@ -261,13 +261,9 @@ class TriplePredictionDataset(WorkerDataset):
         else:
             self.train_set = train_set
 
-        assert num_entities >= max(self.train_set[:, 0]) and num_entities >= max(
-            self.train_set[:, 2]
-        ), (
-            f"num_entities: {num_entities}, "
-            f"max(self.train_set[:, 0]): {max(self.train_set[:, 0])}, "
-            f"max(self.train_set[:, 2]): {max(self.train_set[:, 2])}"
-        )
+        max_entity_idx = int(np.max(self.train_set[:, [0, 2]]))
+        if max_entity_idx >= num_entities:
+            raise ValueError(f"Entity index {max_entity_idx} is out of range for num_entities={num_entities}")
         self.length = len(self.train_set)
         self.num_entities = torch.tensor(num_entities)
         self.num_relations = torch.tensor(num_relations)

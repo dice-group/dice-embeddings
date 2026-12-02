@@ -1,16 +1,37 @@
+import copy
 import logging
 import time
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Sequence, Tuple
 
 import torch
 
 logger = logging.getLogger(__name__)
 
 
+class _PreservedState:
+    """Snapshot objects exposing ``state_dict``/``load_state_dict`` and restore them on exit."""
+
+    def __init__(self, stateful: Sequence[Any]):
+        self.stateful = list(stateful)
+        self.snapshots: list = []
+
+    def __enter__(self) -> "_PreservedState":
+        self.snapshots = [copy.deepcopy(obj.state_dict()) for obj in self.stateful]
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        for obj, snapshot in zip(self.stateful, self.snapshots):
+            obj.load_state_dict(snapshot)
+            zero_grad = getattr(obj, "zero_grad", None)
+            if callable(zero_grad):
+                zero_grad(set_to_none=True)
+
+
 def find_good_batch_size(
     train_loader: torch.utils.data.DataLoader,
     training_step_fn: Callable,
     device,
+    preserve_state: Optional[Sequence[Any]] = None,
 ) -> Tuple[int, Optional[float]]:
     """Find a batch size that uses GPU memory efficiently.
 
@@ -26,6 +47,9 @@ def find_good_batch_size(
             implementation so this function stays trainer-agnostic.
         device: torch.device (or anything accepted by torch.device()) used to
             monitor GPU memory.
+        preserve_state: Models and optimizers (anything with ``state_dict`` and
+            ``load_state_dict``) that the probe steps update. They are restored
+            after the search, so the probes do not train the model.
 
     Returns:
         (batch_size, runtime) where runtime is the wall-clock seconds of the
@@ -102,20 +126,21 @@ def find_good_batch_size(
     batch_size = initial_batch_size
     batch_rt = None
 
-    for delta in range(1, 5):
-        result, completed = _try_increasing(batch_size, delta=delta)
-        full_history.extend(result)
+    with _PreservedState(preserve_state or ()):
+        for delta in range(1, 5):
+            result, completed = _try_increasing(batch_size, delta=delta)
+            full_history.extend(result)
 
-        if completed:
-            batch_size, batch_rt = full_history[-1]
-        else:
-            if not full_history:
-                raise RuntimeError("No batch size fits within the GPU memory limit")
-            batch_size, batch_rt = full_history[-1]
-            break
+            if completed:
+                batch_size, batch_rt = full_history[-1]
+            else:
+                if not full_history:
+                    raise RuntimeError("No batch size fits within the GPU memory limit")
+                batch_size, batch_rt = full_history[-1]
+                break
 
-        if batch_size >= training_dataset_size:
-            batch_size = training_dataset_size
-            break
+            if batch_size >= training_dataset_size:
+                batch_size = training_dataset_size
+                break
 
     return batch_size, batch_rt

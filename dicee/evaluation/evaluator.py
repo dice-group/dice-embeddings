@@ -463,7 +463,8 @@ class Evaluator:
             e1_idx_e2_idx = torch.LongTensor(data_batch[:, [0, 2]])
             r_idx = torch.LongTensor(data_batch[:, 1])
 
-            predictions = model.forward_k_vs_all(x=e1_idx_e2_idx)
+            with torch.no_grad():
+                predictions = model.forward_k_vs_all(x=e1_idx_e2_idx)
 
             filters = [self.ee_vocab[(h, t)] for h, _, t in data_batch]
             for rank in ranker.rank_batch(predictions, r_idx, filters):
