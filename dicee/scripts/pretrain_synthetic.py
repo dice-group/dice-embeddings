@@ -29,7 +29,7 @@ from dicee.synthetic_kg.determinism import cublas_workspace
 from dicee.synthetic_kg.pretraining import EXPORTS, PretrainConfig, RunInputError, pretrain
 from dicee.synthetic_kg.priors.real import NAMES, build_source
 from dicee.synthetic_kg.recipe import TOTAL_UPDATES
-from dicee.synthetic_kg.variants import VARIANTS
+from dicee.synthetic_kg.variants import ANALYSIS_VARIANTS, VARIANTS
 
 logger = logging.getLogger(__name__)
 EXIT_INPUT, EXIT_STOPPED = 2, 3
@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
                                      epilog='exit codes: 0 done, 1 error, 2 wrong input (one error line), 3 stopped by a signal (rerun to resume)')
     commands = parser.add_subparsers(dest='command', required=True)
     train = commands.add_parser('train', help='pretrain one variant and seed; a folder with a last.pt resumes its run')
-    train.add_argument('--variant', required=True, choices=tuple(VARIANTS), help='the model variant')
+    train.add_argument('--variant', required=True, choices=(*VARIANTS, *ANALYSIS_VARIANTS), help='the model variant')
     train.add_argument('--seed', type=int, required=True, help='the run seed (the reference runs: 42, 43, 44)')
     train.add_argument('--out', required=True, help='the run folder')
     train.add_argument('--workers', type=int, default=DEFAULTS['workers'],

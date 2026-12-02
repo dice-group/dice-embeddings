@@ -35,7 +35,7 @@ Two options of `ULTRA` (`dicee/models/ultra.py`, fields of `dicee.config.Namespa
 | Option | Values | Effect |
 |---|---|---|
 | `ultra_relation_weighting` | `binary` (default), `normalized` | `normalized` multiplies every relation-graph message by the normalized incidence count of its edge (count weighting) |
-| `ultra_pair_channels` | `off` (default), `on` | `on` adds two relation-graph edge types for the entity pairs that two relations share, in the same and in the reverse orientation (pair channels). The six relation tables get 6 rows instead of 4. Requires `normalized` |
+| `ultra_pair_channels` | `off` (default), `on`, `self` | `on` adds two relation-graph edge types for the entity pairs that two relations share, in the same and in the reverse orientation (pair channels). The six relation tables get 6 rows instead of 4. `self` moves the self-links out of the pair channels into a self-link edge type, and the tables get 7 rows. Both require `normalized` |
 
 The defaults give official ULTRA, so the official checkpoints and every existing use of ULTRA stay unchanged. ULTRA
 with count weighting only is CountULTRA. `PCUltra` (`dicee/models/pcultra.py`) is `ULTRA` with both options on, as a
@@ -85,6 +85,9 @@ variants as presets. Each preset fixes the prior, the two ULTRA options and the 
 | `ULTRA-S`, `-R`, `-M` | ULTRA | as PCUltra-S, -R and -M | RB-W |
 | `PCUltra-HT` | PCUltra | as PCUltra-S | hard: one answer per query, drawn from the RB-W target |
 | `PCUltra-N` | PCUltra | as PCUltra-S, with the structural null in four world families | RB-W |
+
+`ANALYSIS_VARIANTS` holds one more variant for analyses, `PCSUltra-S`: PCUltra-S with `ultra_pair_channels='self'`, with
+the same prior, world order, target and initial weights. Its seventh table row starts at zero.
 
 The synthetic prior is a mixture of seven world families (`priors.FAMILY_TITLES`):
 

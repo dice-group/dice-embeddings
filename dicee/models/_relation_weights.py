@@ -7,7 +7,10 @@ entities that carry both relations in their roles and ``d_a``, ``d_b`` count the
 The value is formed from the reduced exact fraction, so equal fractions give equal float64 weights.
 ``pair_channel_weights`` gives the two entity-pair channels (edge types 4 and 5): how many entity pairs carry both
 relations in the same orientation, or in the reverse one, divided by ``sqrt(deg_a deg_b)`` of the relations' triple
-counts.
+counts. A self-link ``(x, r, x)`` is its own reverse pair, so these two channels give a relation of self-links and a
+relation of reverse pairs the same weights. With ``self_channel`` the self-links leave the two channels and a third
+channel (edge type 6, ``SELF_EDGE_TYPE``) counts the entities with a self-link under both relations, with the same
+normalization; its diagonal is the share of self-links among a relation's triples.
 
 Every function takes the direct observed triples ``[E, 3]`` (CPU, int64) with relation ids below ``num_relations``.
 Technical inverses ``(t, r + R, h)`` are added inside, so relation ids of the results run over ``2R``. No truth,
@@ -20,6 +23,9 @@ INCIDENCE_PAIRS = ((0, 0), (1, 1), (0, 1), (1, 0))
 
 PAIR_EDGE_TYPES = (4, 5)
 """Relation-graph edge types of the same-orientation and the reverse-orientation entity-pair channel."""
+
+SELF_EDGE_TYPE = 6
+"""Relation-graph edge type of the self-link channel (``ultra_pair_channels='self'``)."""
 
 
 def _with_inverses(direct: torch.Tensor, num_entities: int, num_relations: int) -> torch.Tensor:
@@ -79,7 +85,7 @@ def relation_count_weights(direct: torch.Tensor, num_entities: int, num_relation
     return (reduced_numerator.double() / reduced_denominator.double()).sqrt()
 
 
-def pair_counts(direct: torch.Tensor, num_entities: int, num_relations: int) -> tuple[torch.Tensor, torch.Tensor]:
+def pair_counts(direct: torch.Tensor, num_entities: int, num_relations: int, self_links: bool = True) -> tuple[torch.Tensor, torch.Tensor]:
     """Entity-pair co-occurrence counts of all relation pairs, in O(E + R^2) space instead of O(N^2).
 
     The trivial matches of a relation with itself (same orientation) and with its own technical inverse (reverse
@@ -89,6 +95,8 @@ def pair_counts(direct: torch.Tensor, num_entities: int, num_relations: int) -> 
         direct: Direct observed triples, CPU int64 ``[E, 3]``.
         num_entities: Number of entities.
         num_relations: Number of direct relations ``R``.
+        self_links: Count the pairs ``(x, x)`` of self-links as well (the default). ``False`` leaves them out of the
+            counts; the degrees always count every triple.
 
     Returns:
         ``counts`` int64 ``[2, 2R, 2R]`` (0: pairs ``(h, t)`` under both relations; 1: ``(h, t)`` under the first and
@@ -97,6 +105,8 @@ def pair_counts(direct: torch.Tensor, num_entities: int, num_relations: int) -> 
     triples = _with_inverses(direct, num_entities, num_relations)
     relations = 2 * num_relations
     degree = torch.bincount(triples[:, 1], minlength=relations)
+    if not self_links:
+        triples = triples[triples[:, 0] != triples[:, 2]]
     if not len(triples):
         return torch.zeros((2, relations, relations), dtype=torch.long), degree
     # Float64 sparse sums of unit entries are exact below 2^53.
@@ -113,8 +123,8 @@ def pair_counts(direct: torch.Tensor, num_entities: int, num_relations: int) -> 
     return counts, degree
 
 
-def pair_channel_weights(direct: torch.Tensor, num_entities: int, num_relations: int) -> torch.Tensor:
-    """Entity-pair channel weights ``count / sqrt(deg_a deg_b)`` of all relation pairs.
+def self_link_counts(direct: torch.Tensor, num_entities: int, num_relations: int) -> torch.Tensor:
+    """How many entities have a self-link under both relations of a pair, technical inverses included.
 
     Args:
         direct: Direct observed triples, CPU int64 ``[E, 3]``.
@@ -122,8 +132,38 @@ def pair_channel_weights(direct: torch.Tensor, num_entities: int, num_relations:
         num_relations: Number of direct relations ``R``.
 
     Returns:
-        Float64 ``[2, 2R, 2R]``: channel (same, reverse orientation), then the two relations of an edge.
+        Int64 ``[2R, 2R]``. The diagonal holds the self-links of each relation; a relation and its technical inverse have
+        the same self-links.
     """
-    counts, degree = pair_counts(direct, num_entities, num_relations)
+    triples = _with_inverses(direct, num_entities, num_relations)
+    relations = 2 * num_relations
+    loops = triples[triples[:, 0] == triples[:, 2]]
+    if not len(loops):
+        return torch.zeros((relations, relations), dtype=torch.long)
+    # Float64 sparse sums of unit entries are exact below 2^53 (the triples are unique, so every entry is 1).
+    incidence = torch.sparse_coo_tensor(loops[:, :2].T, torch.ones(len(loops), dtype=torch.float64), (num_entities, relations)).coalesce()
+    counts: torch.Tensor = torch.sparse.mm(incidence.T, incidence).to_dense().long()
+    return counts
+
+
+def pair_channel_weights(direct: torch.Tensor, num_entities: int, num_relations: int, self_channel: bool = False) -> torch.Tensor:
+    """Entity-pair channel weights ``count / sqrt(deg_a deg_b)`` of all relation pairs.
+
+    Args:
+        direct: Direct observed triples, CPU int64 ``[E, 3]``.
+        num_entities: Number of entities.
+        num_relations: Number of direct relations ``R``.
+        self_channel: Leave the self-links out of the two pair channels and append the self-link channel
+            (``self_link_counts`` with the same normalization). On a graph without self-links the two pair channels
+            do not change and the third channel is zero.
+
+    Returns:
+        Float64 ``[2, 2R, 2R]``: channel (same, reverse orientation), then the two relations of an edge. With
+        ``self_channel`` ``[3, 2R, 2R]``, the self-link channel last.
+    """
+    counts, degree = pair_counts(direct, num_entities, num_relations, self_links=not self_channel)
     denominator = (degree[:, None] * degree[None, :]).clamp_min(1).double().sqrt()
-    return counts.double() / denominator
+    weights: torch.Tensor = counts.double() / denominator
+    if self_channel:
+        weights = torch.cat((weights, (self_link_counts(direct, num_entities, num_relations).double() / denominator)[None]))
+    return weights

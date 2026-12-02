@@ -36,12 +36,12 @@ from torch import nn
 
 from ._fused_message import fused_distmult_sum, fused_norm_relu
 from ._inference import cached_relation_batch, candidate_features, candidate_slice, compiled_conv_update, conditioned_score, host_ids, inference_only, to_device
-from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES, pair_channel_weights, relation_count_weights
+from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES, SELF_EDGE_TYPE, pair_channel_weights, relation_count_weights
 from .graph_model import GraphKGE
 
 UPSTREAM_COMMIT = "427966ad8ed60420eef034063d44f3153addff90"
 RELATION_WEIGHTINGS = ('binary', 'normalized')
-PAIR_CHANNELS = ('off', 'on')
+PAIR_CHANNELS = ('off', 'on', 'self')
 
 
 class RelationalConv(nn.Module):
@@ -177,18 +177,20 @@ def build_relation_graph(edge_index, edge_type, num_entities, num_relations):
 
 
 def _weighted_relation_graph(graph_triples: torch.Tensor, num_entities: int, num_direct: int,
-                             pair_channels: bool) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+                             pair_channels: str) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """The relation graph with the normalized incidence count of each edge, optionally with the entity-pair channels.
 
-    The edges of types 0 to 3 are ``build_relation_graph``'s, in its order; with ``pair_channels`` the pair edges of
-    types 4 and 5 follow them (nonzero pair weights in row-major order). The weights are computed on the CPU in float64
-    from the direct triples of the graph (``_relation_weights``).
+    The edges of types 0 to 3 are ``build_relation_graph``'s, in its order; with pair channels the pair edges of
+    types 4 and 5 follow them (nonzero pair weights in row-major order), and with ``'self'`` the self-link edges of
+    type 6 after those. The weights are computed on the CPU in float64 from the direct triples of the graph
+    (``_relation_weights``).
 
     Args:
         graph_triples: Internal graph triples with technical inverses, as ``GraphKGE.set_graph`` stores them.
         num_entities: Number of entities.
         num_direct: Number of direct relations (relation ids ``num_direct`` and above are technical inverses).
-        pair_channels: Append the two entity-pair channels.
+        pair_channels: ``ultra_pair_channels``: ``'on'`` appends the two entity-pair channels, ``'self'`` the two channels
+            without the self-links and the self-link channel.
 
     Returns:
         ``(edge_index [2, M], edge_type [M], edge_weight [M] float64)`` on the device of ``graph_triples``.
@@ -198,9 +200,9 @@ def _weighted_relation_graph(graph_triples: torch.Tensor, num_entities: int, num
     direct = graph_triples[graph_triples[:, 1] < num_direct].detach().cpu()
     counts = relation_count_weights(direct, num_entities, num_direct)
     weight = counts[rel_edge_type.cpu(), rel_edge_index[0].cpu(), rel_edge_index[1].cpu()]
-    if pair_channels:
-        pairs = pair_channel_weights(direct, num_entities, num_direct)
-        kind, rows, cols = pairs.nonzero(as_tuple=True)
+    if pair_channels != 'off':
+        pairs = pair_channel_weights(direct, num_entities, num_direct, self_channel=pair_channels == 'self')
+        kind, rows, cols = pairs.nonzero(as_tuple=True)   # channels 0, 1 (and 2): edge types 4, 5 (and SELF_EDGE_TYPE)
         device = rel_edge_index.device
         rel_edge_index = torch.cat((rel_edge_index, torch.stack((rows, cols)).to(device)), dim=1)
         rel_edge_type = torch.cat((rel_edge_type, (kind + PAIR_EDGE_TYPES[0]).to(device)))
@@ -222,9 +224,9 @@ def _check_options(relation_weighting: str, pair_channels: str) -> None:
     if relation_weighting not in RELATION_WEIGHTINGS:
         raise ValueError('ultra_relation_weighting must be binary or normalized')
     if pair_channels not in PAIR_CHANNELS:
-        raise ValueError('ultra_pair_channels must be off or on')
-    if pair_channels == 'on' and relation_weighting != 'normalized':
-        raise ValueError("ultra_pair_channels='on' requires ultra_relation_weighting='normalized'")
+        raise ValueError('ultra_pair_channels must be off, on or self')
+    if pair_channels != 'off' and relation_weighting != 'normalized':
+        raise ValueError(f"ultra_pair_channels={pair_channels!r} requires ultra_relation_weighting='normalized'")
 
 
 class RelationGraph(NamedTuple):
@@ -232,7 +234,7 @@ class RelationGraph(NamedTuple):
 
     Attributes:
         edge_index: The relation pairs ``[2, M]``.
-        edge_type: The edge type of each pair ``[M]``: 0 to 3, and 4 and 5 for the pair channels.
+        edge_type: The edge type of each pair ``[M]``: 0 to 3, 4 and 5 for the pair channels, and 6 for the self-link channel.
         edge_weight: The float64 weights ``[M]`` of count weighting, ``None`` for the binary graph.
         pair_channels: The ``ultra_pair_channels`` option of the graph. A graph with pair channels can have no pair edge.
     """
@@ -248,8 +250,9 @@ def relation_graph(graph_triples: torch.Tensor, num_entities: int, num_direct: i
     """The relation graph of ULTRA with these options, as ``ULTRA.set_graph`` builds it.
 
     ``'binary'`` gives ``build_relation_graph``'s support without weights; ``'normalized'`` adds the float64 weights of
-    the normalized incidence counts, and with ``pair_channels`` ``'on'`` the pair edges of types 4 and 5. The result can
-    be computed in another process and attached with ``ULTRA.attach_graph``.
+    the normalized incidence counts, with ``pair_channels`` ``'on'`` the pair edges of types 4 and 5, and with ``'self'``
+    the pair edges without the self-links and the self-link edges of type 6. The result can be computed in another
+    process and attached with ``ULTRA.attach_graph``.
 
     Args:
         graph_triples: Internal graph triples with technical inverses (``GraphKGE.internal_graph``).
@@ -265,7 +268,7 @@ def relation_graph(graph_triples: torch.Tensor, num_entities: int, num_direct: i
     if relation_weighting == 'binary':
         edge_index, edge_type = build_relation_graph(graph_triples[:, [0, 2]].T, graph_triples[:, 1], num_entities, 2 * num_direct)
         return RelationGraph(edge_index, edge_type, None)
-    return RelationGraph(*_weighted_relation_graph(graph_triples, num_entities, num_direct, pair_channels == 'on'), pair_channels)
+    return RelationGraph(*_weighted_relation_graph(graph_triples, num_entities, num_direct, pair_channels), pair_channels)
 
 
 class ULTRA(GraphKGE):
@@ -279,7 +282,10 @@ class ULTRA(GraphKGE):
     - ``ultra_pair_channels``: ``'on'`` adds the two entity-pair edge types 4 and 5 with their weights, so the relation
       tables of the relation reasoner get 6 rows. Requires ``'normalized'``. The six tables are drawn after all of
       ULTRA's tensors, and their rows 0 to 3 are ULTRA's rows, so the other tensors equal official ULTRA's under the
-      same random seed.
+      same random seed. ``'self'`` also separates self-links from reverse pairs: a self-link ``(x, r, x)`` leaves the
+      two pair channels and enters the self-link edge type 6, so the tables get a seventh row. This row starts at
+      zero and draws no random number, so every other value equals the model with ``'on'`` under the same seed, and
+      on a graph without self-links the relation graph equals that of ``'on'``.
 
     The options are not stored in the state dictionary. A checkpoint that records them in ``model_config`` must
     agree with the model (``load_pretrained``, ``load_checkpoint``).
@@ -302,13 +308,16 @@ class ULTRA(GraphKGE):
         _check_options(self.relation_weighting, self.pair_channels)
         self.relation_model = RelNBFNet(self.dim, self.num_layers)
         self.entity_model = EntityNBFNet(self.dim, self.num_layers)
-        if self.pair_channels == 'on':
+        if self.pair_channels != 'off':
             rows = len(INCIDENCE_PAIRS) + len(PAIR_EDGE_TYPES)
+            assert SELF_EDGE_TYPE == rows
             for layer in self.relation_model.layers:
                 conv = cast(RelationalConv, layer)
                 table = nn.Embedding(rows, self.dim)
                 with torch.no_grad():
                     table.weight[:len(INCIDENCE_PAIRS)].copy_(conv.relation.weight)
+                if self.pair_channels == 'self':   # the row of the self-link edge type, zero and without a random draw
+                    table = nn.Embedding.from_pretrained(torch.cat((table.weight.detach(), table.weight.new_zeros(1, self.dim))), freeze=False)
                 conv.relation = table
         for name in ('rel_edge_index', 'rel_edge_type', 'rel_edge_weight'):
             self.register_buffer(name, None, persistent=False)

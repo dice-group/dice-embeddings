@@ -133,12 +133,19 @@ VARIANTS: Mapping[str, Variant] = MappingProxyType({preset.name: preset for pres
 )})
 """The eleven variants by name."""
 
+ANALYSIS_VARIANTS: Mapping[str, Variant] = MappingProxyType({preset.name: preset for preset in (
+    Variant('PCSUltra-S', SYNTHETIC, 'normalized', 'self', 'rbw', SYNTHETIC_ORDERS),
+)})
+"""Variants outside the eleven variants of ``VARIANTS``, for analyses. ``PCSUltra-S`` is PCUltra-S with the self-link channel of the
+relation graph (``ultra_pair_channels='self'``, the S after P for the pair channels and C for the count weights): the same prior,
+world order, target and initial weights, and one more row of zeros in each relation table."""
+
 
 def variant_of(variant: Union[str, Variant]) -> Variant:
     """The preset of a variant.
 
     Args:
-        variant: The variant name; a preset passes through.
+        variant: The variant name (a key of ``VARIANTS`` or ``ANALYSIS_VARIANTS``); a preset passes through.
 
     Returns:
         The preset.
@@ -148,8 +155,10 @@ def variant_of(variant: Union[str, Variant]) -> Variant:
     """
     if isinstance(variant, Variant):
         return variant
+    if variant in ANALYSIS_VARIANTS:
+        return ANALYSIS_VARIANTS[variant]
     if variant not in VARIANTS:
-        raise KeyError(f'unknown variant {variant!r}; expected one of {sorted(VARIANTS)}')
+        raise KeyError(f'unknown variant {variant!r}; expected one of {sorted((*VARIANTS, *ANALYSIS_VARIANTS))}')
     return VARIANTS[variant]
 
 
@@ -157,8 +166,8 @@ def initial_model(variant: Union[str, Variant], seed: int) -> ULTRA:
     """The variant's ULTRA with the initial weights of ``seed``, on the CPU, in training mode.
 
     The CPU generator is seeded with ``streams.initial_seed(seed)`` and ULTRA is built in its fixed draw order (with
-    pair channels, the six 6-row relation tables after all of ULTRA's tensors). The global random state is restored
-    afterwards.
+    pair channels, the six 6-row relation tables after all of ULTRA's tensors; the self-link row draws nothing). The
+    global random state is restored afterwards.
 
     Args:
         variant: The variant or its name.

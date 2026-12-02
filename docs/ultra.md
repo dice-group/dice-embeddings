@@ -64,7 +64,7 @@ Two options extend ULTRA's relation graph. Their defaults give official ULTRA.
 | Option | Values | Effect |
 |---|---|---|
 | `--ultra_relation_weighting` | `binary` (default), `normalized` | `normalized` scales every relation-graph message by the normalized incidence count of its edge |
-| `--ultra_pair_channels` | `off` (default), `on` | `on` adds two edge types for the entity pairs that two relations share, in the same and in the reverse orientation. The six relation tables get 6 rows. Requires `normalized` |
+| `--ultra_pair_channels` | `off` (default), `on`, `self` | `on` adds two edge types for the entity pairs that two relations share, in the same and in the reverse orientation. The six relation tables get 6 rows. `self` moves the self-links `(x, r, x)` out of these two edge types into a third edge type, and the tables get 7 rows. Both require `normalized` |
 
 The options are not part of the state dictionary. A checkpoint that records them in its `model_config` loads only into a
 model with the same options. For example, a PCUltra checkpoint of [ProofPFN](proofpfn.md) loads with

@@ -43,7 +43,8 @@ def get_default_arguments(description=None):
     parser.add_argument("--ultra_relation_weighting", choices=RELATION_WEIGHTINGS, default="binary",
                         help="ULTRA's relation-graph messages: binary (official ULTRA) or scaled by normalized incidence counts")
     parser.add_argument("--ultra_pair_channels", choices=PAIR_CHANNELS, default="off",
-                        help="'on' adds two entity-pair edge types to ULTRA's relation graph; needs --ultra_relation_weighting normalized")
+                        help="'on' adds two entity-pair edge types to ULTRA's relation graph, 'self' also a self-link edge type; "
+                             "both need --ultra_relation_weighting normalized")
     parser.add_argument("--trix_checkpoint", default=None, help="Official TRIX entity/relation checkpoint path")
     parser.add_argument("--trix_dim", type=int, default=32)
     parser.add_argument("--trix_query_batch_size", type=int, default=8)
