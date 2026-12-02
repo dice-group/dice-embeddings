@@ -112,6 +112,7 @@ def construct_dataset(
                 ]
             ),
             neg_ratio=neg_ratio,
+            label_smoothing_rate=label_smoothing_rate,
         )
     elif (
         ordered_bpe_entities
@@ -128,6 +129,7 @@ def construct_dataset(
                     for (str_ent, bpe_ent, shaped_bpe_ent) in ordered_bpe_entities
                 ]
             ),
+            label_smoothing_rate=label_smoothing_rate,
         )
     elif byte_pair_encoding:
         train_set = MultiClassClassificationDataset(

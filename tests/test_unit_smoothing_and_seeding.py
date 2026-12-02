@@ -5,6 +5,7 @@ Covers:
 - AggregatedLSandLR receives label_smoothing_rate and label_relaxation_alpha
 - negative-sampling dataset constructors leave the global RNGs untouched
 - FixedNegSampleDataset negatives are reproducible from its own seed
+- BPE NegSample and KvsAll datasets apply label_smoothing_rate
 """
 
 from types import SimpleNamespace
@@ -77,3 +78,36 @@ def test_fixed_neg_sample_reproducible_from_seed():
     second = FixedNegSampleDataset(TRIPLES, num_entities=4, num_relations=2, neg_sample_ratio=3, seed=11)
     assert torch.equal(first.train_set, second.train_set)
     assert torch.equal(first.labels, second.labels)
+
+
+def _bpe_entities(num_entities: int = 4, tokens: int = 2):
+    return [(f"e{i}", [i], (i,) * tokens) for i in range(num_entities)]
+
+
+def test_bpe_negative_sampling_applies_label_smoothing():
+    from dicee.dataset_classes import construct_dataset
+
+    shaped = torch.tensor([ent[2] for ent in _bpe_entities()])
+    train_set = torch.stack([shaped[[0, 0, 1]], shaped[[1, 1, 2]]]).tolist()
+    dataset = construct_dataset(train_set=train_set, ordered_bpe_entities=_bpe_entities(), entity_to_idx={},
+                                relation_to_idx={}, form_of_labelling="EntityPrediction",
+                                scoring_technique="NegSample", neg_ratio=2, label_smoothing_rate=0.1,
+                                byte_pair_encoding=True)
+
+    _, labels = dataset.collate_fn([dataset[0], dataset[1]])
+
+    assert torch.allclose(labels, torch.tensor([0.9, 0.9, 0.1, 0.1, 0.1, 0.1]))
+
+
+def test_bpe_multilabel_applies_label_smoothing():
+    from dicee.dataset_classes import construct_dataset
+
+    pairs = torch.zeros(2, 2, 2, dtype=torch.long).tolist()
+    dataset = construct_dataset(train_set=pairs, ordered_bpe_entities=_bpe_entities(), train_target_indices=[[1], [0, 3]],
+                                target_dim=4, entity_to_idx={}, relation_to_idx={}, form_of_labelling="EntityPrediction",
+                                scoring_technique="KvsAll", neg_ratio=0, label_smoothing_rate=0.2,
+                                byte_pair_encoding=True)
+
+    _, y = dataset[0]
+
+    assert torch.allclose(y, torch.tensor([0.05, 0.85, 0.05, 0.05]))

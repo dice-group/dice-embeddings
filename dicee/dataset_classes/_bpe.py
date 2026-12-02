@@ -26,6 +26,9 @@ class BPE_NegativeSamplingDataset(WorkerDataset):
         All BPE entity representations, ordered by entity index.
     neg_ratio : int
         Number of negative samples per positive triple.
+    label_smoothing_rate : float, optional
+        Positives get ``1 - rate`` and negatives ``rate`` (default ``0.0``),
+        as in :class:`TriplePredictionDataset`.
     """
 
     def __init__(
@@ -33,6 +36,7 @@ class BPE_NegativeSamplingDataset(WorkerDataset):
         train_set: torch.LongTensor,
         ordered_shaped_bpe_entities: torch.LongTensor,
         neg_ratio: int,
+        label_smoothing_rate: float = 0.0,
     ):
         super().__init__()
         assert isinstance(train_set, torch.LongTensor)
@@ -41,6 +45,7 @@ class BPE_NegativeSamplingDataset(WorkerDataset):
         self.ordered_bpe_entities = ordered_shaped_bpe_entities
         self.num_bpe_entities = len(self.ordered_bpe_entities)
         self.neg_ratio = neg_ratio
+        self.label_smoothing_rate = label_smoothing_rate
         self.num_datapoints = len(self.train_set)
 
     def __len__(self):
@@ -60,7 +65,7 @@ class BPE_NegativeSamplingDataset(WorkerDataset):
         bpe_r = batch_of_bpe_triples[:, 1, :]
         bpe_t = batch_of_bpe_triples[:, 2, :]
 
-        label = torch.ones((size_of_batch,))
+        label = torch.ones((size_of_batch,)) - self.label_smoothing_rate
         num_of_corruption = size_of_batch * self.neg_ratio
         # Select bpe entities
         corr_bpe_entities = self.ordered_bpe_entities[
@@ -109,7 +114,7 @@ class BPE_NegativeSamplingDataset(WorkerDataset):
             bpe_t = torch.cat((bpe_t, corr_bpe_entities), 0)
 
         bpe_triple = torch.stack((bpe_h, bpe_r, bpe_t), dim=1)
-        label = torch.cat((label, torch.zeros(num_of_corruption)), 0)
+        label = torch.cat((label, torch.zeros(num_of_corruption) + self.label_smoothing_rate), 0)
         return bpe_triple, label
 
 
@@ -129,6 +134,8 @@ class MultiLabelDataset(WorkerDataset):
         Dimensionality of the target vector (number of entities).
     torch_ordered_shaped_bpe_entities : torch.LongTensor
         Ordered BPE entity representations.
+    label_smoothing_rate : float, optional
+        Smooths targets as in :class:`KvsAll` (default ``0.0``).
     """
 
     def __init__(
@@ -137,6 +144,7 @@ class MultiLabelDataset(WorkerDataset):
         train_indices_target,
         target_dim: int,
         torch_ordered_shaped_bpe_entities: torch.LongTensor,
+        label_smoothing_rate: float = 0.0,
     ):
         super().__init__()
         assert len(train_set) == len(train_indices_target)
@@ -146,6 +154,7 @@ class MultiLabelDataset(WorkerDataset):
         self.target_dim = target_dim
         self.num_datapoints = len(self.train_set)
         self.torch_ordered_shaped_bpe_entities = torch_ordered_shaped_bpe_entities
+        self.label_smoothing_rate = label_smoothing_rate
         self.collate_fn = None
 
     def __len__(self):
@@ -159,6 +168,8 @@ class MultiLabelDataset(WorkerDataset):
         # (3) Add 1s if holds.
         if len(indices) > 0:
             y_vec[indices] = 1.0
+        if self.label_smoothing_rate:
+            y_vec = y_vec * (1 - self.label_smoothing_rate) + self.label_smoothing_rate / self.target_dim
         return self.train_set[idx], y_vec
 
 
