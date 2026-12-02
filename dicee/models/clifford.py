@@ -838,8 +838,9 @@ class DeCaL(BaseKGE):
         self.q = self.args.get("q", 0)
         self.r = self.args.get("r", 0)
         if self.embedding_dim % (self.r + self.p + self.q + 1) != 0:
-            raise ValueError(f'embedding_dim / (p + q + r + 1) must be a whole number, got '
-                             f'{self.embedding_dim} / ({self.p} + {self.q} + {self.r} + 1)')
+            logger.warning(f'DeCaL uses {(self.embedding_dim // (self.r + self.p + self.q + 1)) * (self.r + self.p + self.q + 1)} '
+                           f'of {self.embedding_dim} embedding dimensions: embedding_dim is not divisible by '
+                           f'p + q + r + 1 = {self.p + self.q + self.r + 1}')
         self.re = self.embedding_dim // (self.r + self.p + self.q + 1)
 
         # Initialize parameters for dimension scaling

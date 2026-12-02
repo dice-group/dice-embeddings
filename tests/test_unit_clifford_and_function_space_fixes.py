@@ -6,7 +6,7 @@ Covers:
 - Keci.score returns one score per triple when p >= 2 or q >= 2
 - CKeci keeps its dimension-scaling coefficients fixed
 - KeciTransformer scores triples and samples with its transformer head
-- DeCaL applies its coefficients when scoring triples and rejects non-divisible dimensions
+- DeCaL applies its coefficients when scoring triples, including with unused dimensions
 - FMult saves its random sample points, so a reloaded model scores the same
 - FMult/GFMult reject embedding sizes they cannot use
 - LFMult1 triple scores do not depend on the rest of the batch and match the integral they approximate
@@ -111,9 +111,12 @@ def test_decal_triples_apply_coefficients():
     assert torch.allclose(model.forward_triples(TRIPLES), expected, atol=1e-6)
 
 
-def test_decal_rejects_non_divisible_embedding_dim():
-    with pytest.raises(ValueError, match="whole number"):
-        DeCaL(_args(p=1, q=1, r=1, embedding_dim=10))
+def test_decal_non_divisible_embedding_dim_still_scores_consistently():
+    # 10 / (1 + 1 + 1 + 1) leaves two dimensions unused; scoring paths must still agree.
+    model = _model(DeCaL, p=1, q=1, r=1, embedding_dim=10)
+    with torch.no_grad():
+        k_vs_all = model.forward_k_vs_all(TRIPLES[:, :2])[torch.arange(len(TRIPLES)), TRIPLES[:, 2]]
+        assert torch.allclose(model.forward_triples(TRIPLES), k_vs_all, atol=1e-5)
 
 
 def test_fmult_reload_gives_same_scores():
