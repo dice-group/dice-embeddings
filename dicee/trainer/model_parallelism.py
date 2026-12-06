@@ -78,7 +78,8 @@ class TensorParallel(AbstractTrainer):
             def _tp_training_step(batch):
                 return forward_backward_update_loss(batch, ensemble_model)
             batch_size, batch_rt = find_good_batch_size(
-                train_dataloader, _tp_training_step, device=torch.device("cuda", 0)
+                train_dataloader, _tp_training_step, device=torch.device("cuda", 0),
+                preserve_state=[ensemble_model, *ensemble_model.optimizers],
             )
 
             train_dataloader = torch.utils.data.DataLoader(train_dataloader.dataset,

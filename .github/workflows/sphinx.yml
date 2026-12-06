@@ -10,12 +10,12 @@ on:
 
 jobs:
   docs:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.11 builds
     permissions:
       contents: write
     strategy:
       matrix:
-        python-version: [ "3.11.14" ]
+        python-version: [ "3.11" ]
       max-parallel: 5
 
     steps:

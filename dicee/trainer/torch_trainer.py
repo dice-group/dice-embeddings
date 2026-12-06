@@ -95,7 +95,8 @@ class TorchTrainer(AbstractTrainer):
                 self.optimizer.zero_grad(set_to_none=True)
                 return self.forward_backward_update(x_batch, y_batch)
             new_batch_size, _ = find_good_batch_size(
-                self.train_dataloaders, _training_step_fn, device=self.device
+                self.train_dataloaders, _training_step_fn, device=self.device,
+                preserve_state=[self.model, self.optimizer],
             )
             if new_batch_size != self.train_dataloaders.batch_size:
                 self.train_dataloaders = torch.utils.data.DataLoader(
@@ -113,7 +114,7 @@ class TorchTrainer(AbstractTrainer):
               f'| NumOfEpochs:{self.attributes.max_epochs} '
               f'| LearningRate:{self.model.learning_rate} '
               f'| BatchSize:{self.train_dataloaders.batch_size} '
-              f'| EpochBatchsize:{len(train_dataloaders)}')
+              f'| EpochBatchsize:{len(self.train_dataloaders)}')
 
         for epoch in (tqdm_bar := tqdm(range(self.attributes.max_epochs))):
             # Native trainer: model.training_step() is called directly, so
@@ -136,10 +137,7 @@ class TorchTrainer(AbstractTrainer):
                 batch_loss = self._run_batch(i, x_batch, y_batch)
                 epoch_loss += batch_loss
                 tqdm_bar.set_description_str(f"Epoch:{epoch + 1}")
-                if i>0:
-                    tqdm_bar.set_postfix_str(f"loss_step={batch_loss:.5f}, loss_epoch={epoch_loss/i:.5f}")
-                else:
-                    tqdm_bar.set_postfix_str(f"loss_step={batch_loss:.5f}, loss_epoch={batch_loss:.5f}")
+                tqdm_bar.set_postfix_str(f"loss_step={batch_loss:.5f}, loss_epoch={epoch_loss / (i + 1):.5f}")
             avg_epoch_loss = epoch_loss / len(self.train_dataloaders)
             """
             # Autobatch Finder: Double the current batch size if memory allows and repeat this process at mast 5 times.
@@ -159,6 +157,9 @@ class TorchTrainer(AbstractTrainer):
                 counter += 1
             """
             self.model.loss_history.append(avg_epoch_loss)
+            # Lightning clears these in model.on_train_epoch_end; the native loop records
+            # the epoch loss itself, so drop the per-step values to keep memory bounded.
+            self.model.training_step_outputs.clear()
             self.on_train_epoch_end(self, self.model)
         self.on_fit_end(self, self.model)
 

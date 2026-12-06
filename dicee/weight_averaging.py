@@ -16,6 +16,31 @@ from .evaluation._filtering import evaluation_tie_options
 from .evaluation.ensemble import evaluate_ensemble_link_prediction_performance
 
 
+def _deepcopy_without_optimizer(model: nn.Module) -> nn.Module:
+    optimizer = getattr(model, "selected_optimizer", None)
+    memo = {} if optimizer is None else {id(optimizer): None}
+    return copy.deepcopy(model, memo)
+
+
+def clone_model(running_model):
+    """Return an independent copy of ``running_model`` with the same weights.
+
+    ``EnsembleKGE(models)`` keeps the given model objects, so building a copy
+    through its constructor would alias the running sub-models. The ensemble
+    branch deep-copies each sub-model instead and drops the optimizers, which
+    an averaged copy never steps.
+    """
+    if isinstance(running_model, EnsembleKGE):
+        clone = copy.copy(running_model)
+        clone.models = nn.ModuleList(_deepcopy_without_optimizer(m) for m in running_model.models)
+        clone.optimizers = []
+        clone.loss_history = list(running_model.loss_history)
+        return clone
+    clone = type(running_model)(running_model.args)
+    clone.load_state_dict(running_model.state_dict())
+    return clone
+
+
 class AMWA(AbstractCallback):
     """Adaptive Momentum Weight Averaging (AMWA).
 
@@ -102,18 +127,10 @@ class AMWA(AbstractCallback):
     def _state_dict_to_cpu(state_dict):
         return {k: v.detach().cpu().clone() for k, v in state_dict.items()}
 
-    def _clone_model_like(self, running_model):
-        if isinstance(running_model, EnsembleKGE):
-            cloned = type(running_model)(running_model.models)
-        else:
-            cloned = type(running_model)(running_model.args)
-        return cloned
-
     def _build_eval_model(self, running_model, state_dict=None):
-        eval_model = self._clone_model_like(running_model)
-        if state_dict is None:
-            state_dict = running_model.state_dict()
-        eval_model.load_state_dict(state_dict)
+        eval_model = clone_model(running_model)
+        if state_dict is not None:
+            eval_model.load_state_dict(state_dict)
         eval_model.eval()
         eval_model.to("cpu")
         return eval_model
@@ -503,14 +520,7 @@ class SWA(AbstractCallback):
             running_model = model._orig_mod if isinstance(model, OptimizedModule) else model
 
             if self.swa_model is None:
-                # Case: EnsembleKGE
-                if isinstance(running_model, EnsembleKGE):
-                    self.swa_model = type(running_model)(running_model.models)
-                    self.swa_model.load_state_dict(running_model.state_dict())
-
-                else:
-                    self.swa_model = type(running_model)(running_model.args)
-                    self.swa_model.load_state_dict(running_model.state_dict())
+                self.swa_model = clone_model(running_model)
 
             if isinstance(running_model, EnsembleKGE):
                 # Update each submodel and its SWA counterpart
@@ -707,7 +717,7 @@ class SWAG(AbstractCallback):
             er_vocab=(trainer.dataset.er_vocab if isinstance(trainer.dataset.er_vocab, dict)
                       else trainer.dataset.er_vocab.result()),
             weights=None,
-            batch_size=trainer.num_training_batches,
+            batch_size=model.args.get("batch_size", 512),
             weighted_averaging=False, normalize_scores=False,
             **evaluation_tie_options(model.args))
 
@@ -780,12 +790,7 @@ class EMA(AbstractCallback):
 
             if self.ema_model is None:
                 # Initialize EMA model as a copy of running model
-                if isinstance(running_model, EnsembleKGE):
-                    self.ema_model = type(running_model)(running_model.models)
-                    self.ema_model.load_state_dict(running_model.state_dict())
-                else:
-                    self.ema_model = type(running_model)(running_model.args)
-                    self.ema_model.load_state_dict(running_model.state_dict())
+                self.ema_model = clone_model(running_model)
 
             # Always use fixed decay since we start late
             decay_t = self.decay
@@ -906,12 +911,7 @@ class TWA(AbstractCallback):
             running_model = model._orig_mod if isinstance(model, OptimizedModule) else model
             if self.twa_model is None:
                 # Case: EnsembleKGE
-                if isinstance(running_model, EnsembleKGE):
-                    self.twa_model = type(running_model)(running_model.models)
-                    self.twa_model.load_state_dict(running_model.state_dict())
-                else:
-                    self.twa_model = type(running_model)(running_model.args)
-                    self.twa_model.load_state_dict(running_model.state_dict())
+                self.twa_model = clone_model(running_model)
 
                 # Build projection subspace using checkpoints {w_1, ..., w_n}
                 mean_w, P = self.build_projection(self.weight_samples)

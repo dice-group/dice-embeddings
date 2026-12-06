@@ -463,7 +463,8 @@ class Evaluator:
             e1_idx_e2_idx = torch.LongTensor(data_batch[:, [0, 2]])
             r_idx = torch.LongTensor(data_batch[:, 1])
 
-            predictions = model.forward_k_vs_all(x=e1_idx_e2_idx)
+            with torch.no_grad():
+                predictions = model.forward_k_vs_all(x=e1_idx_e2_idx)
 
             filters = [self.ee_vocab[(h, t)] for h, _, t in data_batch]
             for rank in ranker.rank_batch(predictions, r_idx, filters):
@@ -690,12 +691,12 @@ class Evaluator:
         """
         self.vocab_preparation(dataset)
 
-        if self.args.scoring_technique in ('NegSample', 'NegSampleMargin'):
+        if self.args.scoring_technique in ('NegSample', 'NegSampleMargin', 'FixedNegSample'):
             return self.evaluate_lp(
                 trained_model, triple_idx,
                 info=f'Evaluate {trained_model.name} on a given dataset'
             )
-        elif self.args.scoring_technique in ['KvsAll', 'KvsSample', 'FSDP1vsSample', '1vsSample', '1vsAll', 'PvsAll', 'CCvsAll']:
+        elif self.args.scoring_technique in ['AllvsAll', 'KvsAll', 'KvsSample', 'FSDP1vsSample', '1vsSample', '1vsAll', 'PvsAll', 'CCvsAll']:
             return self.evaluate_lp_k_vs_all(
                 trained_model, triple_idx,
                 info=f'Evaluate {trained_model.name} on a given dataset',

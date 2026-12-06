@@ -13,9 +13,34 @@ detects this once per model (``self._loss_needs_epoch``, set by inspecting
 losses that declare it.
 """
 
+from typing import Optional
+
 import torch
 from torch import nn
 from torch.nn import functional as F
+
+# ``loss_fn`` values whose loss smooths the targets itself. Datasets must then
+# yield hard labels, otherwise the targets are smoothed twice.
+SELF_SMOOTHING_LOSSES = frozenset({
+    "LS",
+    "CombinedLSandLR",
+    "AggregatedLSandLR",
+    "AdaptiveLabelSmoothingLoss",
+    "CombinedAdaptiveLSandAdaptiveLR",
+})
+
+
+def dataset_label_smoothing_rate(loss_fn: Optional[str], label_smoothing_rate: float) -> float:
+    """Return the label smoothing rate a training dataset should apply.
+
+    Args:
+        loss_fn: The configured ``loss_fn`` name, or ``None`` for the default loss.
+        label_smoothing_rate: The configured ``label_smoothing_rate``.
+
+    Returns:
+        ``0.0`` when ``loss_fn`` smooths targets itself, else ``label_smoothing_rate``.
+    """
+    return 0.0 if loss_fn in SELF_SMOOTHING_LOSSES else label_smoothing_rate
 
 
 class DefaultBCELoss(nn.Module):

@@ -492,16 +492,10 @@ class Keci(BaseKGE):
 
         # (5) Compute a triple score based on interactions described by the bases of p {e_1, ..., e_p}. Eq. 21
         if self.p > 0:
-            raise NotImplementedError("Sample with p>0 for Keci not implemented")
-            """
-            # Second term in Eq.16
-            hp_rp_t0 = torch.einsum('brp, br  -> b', hp * rp, t0)
-            # Eq. 17
-            # b=e
-            h0_rp_tp = torch.einsum('brp, erp -> b', torch.einsum('br,  brp -> brp', h0, rp), tp)
-            hp_r0_tp = torch.einsum('brp, erp -> b', torch.einsum('brp, br  -> brp', hp, r0), tp)
-            score_p = hp_rp_t0 + h0_rp_tp + hp_r0_tp
-            """
+            hp_rp_t0 = torch.einsum('bmp, bkm -> bk', hp * rp, t0)
+            h0_rp_tp = torch.einsum('bm, bkmp -> bk', h0, torch.einsum('bmp, bkmp -> bkmp', rp, tp))
+            r0_hp_tp = torch.einsum('bm, bkmp -> bk', r0, torch.einsum('bmp, bkmp -> bkmp', hp, tp))
+            score_p = hp_rp_t0 + h0_rp_tp + r0_hp_tp
         else:
             score_p = 0
 
@@ -539,15 +533,20 @@ class Keci(BaseKGE):
 
 
 
-    def score(self, h, r, t):
-        # (2) Construct multi-vector in Cl_{p,q} (\mathbb{R}^d) for head entities and relations
+    def score(self, h: torch.FloatTensor, r: torch.FloatTensor, t: torch.FloatTensor) -> torch.FloatTensor:
+        """Score triples from their real-valued head, relation and tail embeddings.
+
+        Args:
+            h: Head embeddings, shape ``(batch_size, embedding_dim)``.
+            r: Relation embeddings, shape ``(batch_size, embedding_dim)``.
+            t: Tail embeddings, shape ``(batch_size, embedding_dim)``.
+
+        Returns:
+            Scores of shape ``(batch_size,)``, matching :meth:`forward_k_vs_all` at the tail columns.
+        """
         h0, hp, hq = self.construct_cl_multivector(h, r=self.r, p=self.p, q=self.q)
         r0, rp, rq = self.construct_cl_multivector(r, r=self.r, p=self.p, q=self.q)
         t0, tp, tq = self.construct_cl_multivector(t, r=self.r, p=self.p, q=self.q)
-
-        if self.q > 0:
-            self.q_coefficients = self.q_coefficients.to(h0.device, non_blocking=True)
-
         hp, hq, rp, rq = self.apply_coefficients(hp, hq, rp, rq)
         # (4) Compute a triple score based on interactions described by the basis 1. Eq. 20
         h0r0t0 = torch.einsum('br, br -> b', h0 * r0, t0)
@@ -557,10 +556,8 @@ class Keci(BaseKGE):
             # Second term in Eq.16
             hp_rp_t0 = torch.einsum('brp, br  -> b', hp * rp, t0)
             # Eq. 17
-            # b=e
-            h0_rp_tp = torch.einsum('brp, erp -> b', torch.einsum('br,  brp -> brp', h0, rp), tp)
-            hp_r0_tp = torch.einsum('brp, erp -> b', torch.einsum('brp, br  -> brp', hp, r0), tp)
-
+            h0_rp_tp = torch.einsum('br, brp -> b', h0, rp * tp)
+            hp_r0_tp = torch.einsum('br, brp -> b', r0, hp * tp)
             score_p = hp_rp_t0 + h0_rp_tp + hp_r0_tp
         else:
             score_p = 0
@@ -577,81 +574,31 @@ class Keci(BaseKGE):
             score_q = 0
 
         if self.p >= 2:
-            sigma_pp = torch.sum(self.compute_sigma_pp(hp, rp), dim=[1, 2]).unsqueeze(-1)
+            sigma_pp = torch.sum(self.compute_sigma_pp(hp, rp), dim=[1, 2])
         else:
             sigma_pp = 0
 
         if self.q >= 2:
-            sigma_qq = torch.sum(self.compute_sigma_qq(hq, rq), dim=[1, 2]).unsqueeze(-1)
+            sigma_qq = torch.sum(self.compute_sigma_qq(hq, rq), dim=[1, 2])
         else:
             sigma_qq = 0
 
         if self.p >= 2 and self.q >= 2:
-            sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3]).unsqueeze(-1)
+            sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3])
         else:
             sigma_pq = 0
         return h0r0t0 + score_p + score_q + sigma_pp + sigma_qq + sigma_pq
 
     def forward_triples(self, x: torch.Tensor) -> torch.FloatTensor:
+        """Score a batch of triples.
+
+        Args:
+            x: Integer tensor of shape ``(batch_size, 3)``.
+
+        Returns:
+            Scores of shape ``(batch_size,)``.
         """
-
-        Parameter
-        ---------
-        x: torch.LongTensor with (n,3) shape
-
-        Returns
-        -------
-        torch.FloatTensor with (n) shape
-        """
-        # (1) Retrieve real-valued embedding vectors.
-        head_ent_emb, rel_ent_emb, tail_ent_emb = self.get_triple_representation(x)
-        # (2) Construct multi-vector in Cl_{p,q} (\mathbb{R}^d) for head entities and relations
-        h0, hp, hq = self.construct_cl_multivector(head_ent_emb, r=self.r, p=self.p, q=self.q)
-        r0, rp, rq = self.construct_cl_multivector(rel_ent_emb, r=self.r, p=self.p, q=self.q)
-        t0, tp, tq = self.construct_cl_multivector(tail_ent_emb, r=self.r, p=self.p, q=self.q)
-        hp, hq, rp, rq = self.apply_coefficients( hp, hq, rp, rq)
-        # (4) Compute a triple score based on interactions described by the basis 1. Eq. 20
-        h0r0t0 = torch.einsum('br, br -> b', h0 * r0, t0)
-
-        # (5) Compute a triple score based on interactions described by the bases of p {e_1, ..., e_p}. Eq. 21
-        if self.p > 0:
-            # Second term in Eq.16
-            hp_rp_t0 = torch.einsum('brp, br  -> b', hp * rp, t0)
-            # Eq. 17
-            # b=e
-            h0_rp_tp = torch.einsum('brp, erp -> b', torch.einsum('br,  brp -> brp', h0, rp), tp)
-            hp_r0_tp = torch.einsum('brp, erp -> b', torch.einsum('brp, br  -> brp', hp, r0), tp)
-
-            score_p = hp_rp_t0 + h0_rp_tp + hp_r0_tp
-        else:
-            score_p = 0
-
-        # (5) Compute a triple score based on interactions described by the bases of q {e_{p+1}, ..., e_{p+q}}. Eq. 22
-        if self.q > 0:
-            # Third item in Eq 16.
-            hq_rq_t0 = torch.einsum('brq, br  -> b', hq * rq, t0)
-            # Eq. 18.
-            h0_rq_tq = torch.einsum('br, brq  -> b', h0, rq * tq)
-            r0_hq_tq = torch.einsum('br, brq  -> b', r0, hq * tq)
-            score_q = - hq_rq_t0 + (h0_rq_tq + r0_hq_tq)
-        else:
-            score_q = 0
-
-        if self.p >= 2:
-            sigma_pp = torch.sum(self.compute_sigma_pp(hp, rp), dim=[1, 2]).squeeze(-1)
-        else:
-            sigma_pp = 0
-
-        if self.q >= 2:
-            sigma_qq = torch.sum(self.compute_sigma_qq(hq, rq), dim=[1, 2]).squeeze(-1)
-        else:
-            sigma_qq = 0
-
-        if self.p >= 2 and self.q >= 2:
-            sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3]).squeeze(-1)
-        else:
-            sigma_pq = 0
-        return h0r0t0 + score_p + score_q + sigma_pp + sigma_qq + sigma_pq
+        return self.score(*self.get_triple_representation(x))
 
 
 class KeciTransformer(Keci):
@@ -774,6 +721,29 @@ class KeciTransformer(Keci):
         # (6) Squeeze and return logits directly as scores
         return logits.squeeze(1)  # (n, num_entities)
 
+    def forward_triples(self, x: torch.Tensor) -> torch.FloatTensor:
+        """Score triples with the transformer head used by :meth:`forward_k_vs_all`.
+
+        Args:
+            x: Integer tensor of shape ``(batch_size, 3)``.
+
+        Returns:
+            Scores of shape ``(batch_size,)``.
+        """
+        return self.forward_k_vs_all(x[:, :2]).gather(1, x[:, 2:3]).squeeze(1)
+
+    def forward_k_vs_sample(self, x: torch.LongTensor, target_entity_idx: torch.LongTensor) -> torch.FloatTensor:
+        """Score each (head, relation) pair against its sampled target entities.
+
+        Args:
+            x: Integer tensor of shape ``(batch_size, 2)``.
+            target_entity_idx: Integer tensor of shape ``(batch_size, k)``.
+
+        Returns:
+            Scores of shape ``(batch_size, k)``.
+        """
+        return self.forward_k_vs_all(x).gather(1, target_entity_idx)
+
 
 class TransformerBlock(torch.nn.Module):
     """A single transformer block with self-attention and MLP."""
@@ -851,11 +821,13 @@ class CKeci(Keci):
         self.requires_grad_for_interactions = False
         logger.info(f'r:{self.r}\t p:{self.p}\t q:{self.q}')
         if self.p > 0:
-            self.p_coefficients = torch.nn.Embedding(num_embeddings=1, embedding_dim=self.p,_freeze=self.requires_grad_for_interactions)
+            self.p_coefficients = torch.nn.Embedding(num_embeddings=1, embedding_dim=self.p)
             torch.nn.init.ones_(self.p_coefficients.weight)
+            self.p_coefficients.weight.requires_grad_(False)
         if self.q > 0:
-            self.q_coefficients = torch.nn.Embedding(num_embeddings=1, embedding_dim=self.q,_freeze=self.requires_grad_for_interactions)
+            self.q_coefficients = torch.nn.Embedding(num_embeddings=1, embedding_dim=self.q)
             torch.nn.init.ones_(self.q_coefficients.weight)
+            self.q_coefficients.weight.requires_grad_(False)
 
 
 class DeCaL(BaseKGE):
@@ -865,7 +837,11 @@ class DeCaL(BaseKGE):
         self.p = self.args.get("p", 0)
         self.q = self.args.get("q", 0)
         self.r = self.args.get("r", 0)
-        self.re = int(self.embedding_dim / (self.r + self.p + self.q + 1))
+        if self.embedding_dim % (self.r + self.p + self.q + 1) != 0:
+            logger.warning(f'DeCaL uses {(self.embedding_dim // (self.r + self.p + self.q + 1)) * (self.r + self.p + self.q + 1)} '
+                           f'of {self.embedding_dim} embedding dimensions: embedding_dim is not divisible by '
+                           f'p + q + r + 1 = {self.p + self.q + self.r + 1}')
+        self.re = self.embedding_dim // (self.r + self.p + self.q + 1)
 
         # Initialize parameters for dimension scaling
         if self.p > 0:
@@ -896,7 +872,7 @@ class DeCaL(BaseKGE):
         r0, rp, rq, rk = self.construct_cl_multivector(rel_ent_emb, re=self.re, p=self.p, q=self.q, r=self.r)
         t0, tp, tq, tk = self.construct_cl_multivector(tail_ent_emb, re=self.re, p=self.p, q=self.q, r=self.r)
 
-        # h0, hp, hq, hk, h0, rp, rq, rk = self.apply_coefficients(h0, hp, hq, hk, h0, rp, rq,rk)
+        h0, hp, hq, hk, r0, rp, rq, rk = self.apply_coefficients(h0, hp, hq, hk, r0, rp, rq, rk)
 
         # (4) Compute a triple score based on interactions described by the basis 1.
         h0r0t0 = torch.einsum('br, br -> b', h0 * r0, t0)
@@ -907,8 +883,8 @@ class DeCaL(BaseKGE):
             hp_rp_t0 = torch.einsum('brp, br  -> b', hp * rp, t0)
             # Eq. 17
             # b=e
-            h0_rp_tp = torch.einsum('brp, erp -> b', torch.einsum('br,  brp -> brp', h0, rp), tp)
-            hp_r0_tp = torch.einsum('brp, erp -> b', torch.einsum('brp, br  -> brp', hp, r0), tp)
+            h0_rp_tp = torch.einsum('br, brp -> b', h0, rp * tp)
+            hp_r0_tp = torch.einsum('br, brp -> b', r0, hp * tp)
 
             score_p = hp_rp_t0 + h0_rp_tp + hp_r0_tp
         else:
@@ -1109,7 +1085,7 @@ class DeCaL(BaseKGE):
         h0, hp, hq, hk = self.construct_cl_multivector(head_ent_emb, re=self.re, p=self.p, q=self.q, r=self.r)
         r0, rp, rq, rk = self.construct_cl_multivector(rel_ent_emb, re=self.re, p=self.p, q=self.q, r=self.r)
 
-        h0, hp, hq, hk, h0, rp, rq, rk = self.apply_coefficients(h0, hp, hq, hk, h0, rp, rq, rk)
+        h0, hp, hq, hk, r0, rp, rq, rk = self.apply_coefficients(h0, hp, hq, hk, r0, rp, rq, rk)
         # (3) Extract all entity embeddings
         E = self.entity_embeddings.weight
         # (3.1) Extract real part
