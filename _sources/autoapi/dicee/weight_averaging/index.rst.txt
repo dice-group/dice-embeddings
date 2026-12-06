@@ -17,8 +17,26 @@ Classes
    dicee.weight_averaging.TWA
 
 
+Functions
+---------
+
+.. autoapisummary::
+
+   dicee.weight_averaging.clone_model
+
+
 Module Contents
 ---------------
+
+.. py:function:: clone_model(running_model)
+
+   Return an independent copy of ``running_model`` with the same weights.
+
+   ``EnsembleKGE(models)`` keeps the given model objects, so building a copy
+   through its constructor would alias the running sub-models. The ensemble
+   branch deep-copies each sub-model instead and drops the optimizers, which
+   an averaged copy never steps.
+
 
 .. py:class:: AMWA(amwa_start_epoch: int = 0, amwa_c_epochs: int = 1, path: Optional[str] = None, monitor: str = 'MRR', maximize: bool = True, beta: Optional[float] = None, beta_window: int = 10, beta_init: float = 1.0, beta_floor: float = 1e-08)
 

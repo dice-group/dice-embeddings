@@ -56,9 +56,6 @@ Module Contents
 
 
 
-   .. py:attribute:: gamma
-
-
    .. py:attribute:: roots
 
 
@@ -268,9 +265,6 @@ Module Contents
 
 
    .. py:attribute:: m
-
-
-   .. py:attribute:: x_values
 
 
    .. py:method:: forward_triples(idx_triple)

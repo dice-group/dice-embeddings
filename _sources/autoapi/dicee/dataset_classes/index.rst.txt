@@ -52,7 +52,7 @@ Functions
 Package Contents
 ----------------
 
-.. py:class:: BPE_NegativeSamplingDataset(train_set: torch.LongTensor, ordered_shaped_bpe_entities: torch.LongTensor, neg_ratio: int)
+.. py:class:: BPE_NegativeSamplingDataset(train_set: torch.LongTensor, ordered_shaped_bpe_entities: torch.LongTensor, neg_ratio: int, label_smoothing_rate: float = 0.0)
 
    Bases: :py:obj:`dicee.dataset_classes._storage.WorkerDataset`
 
@@ -68,6 +68,9 @@ Package Contents
    :type ordered_shaped_bpe_entities: torch.LongTensor
    :param neg_ratio: Number of negative samples per positive triple.
    :type neg_ratio: int
+   :param label_smoothing_rate: Positives get ``1 - rate`` and negatives ``rate`` (default ``0.0``),
+                                as in :class:`TriplePredictionDataset`.
+   :type label_smoothing_rate: float, optional
 
 
    .. py:attribute:: train_set
@@ -80,6 +83,11 @@ Package Contents
 
 
    .. py:attribute:: neg_ratio
+
+
+   .. py:attribute:: label_smoothing_rate
+      :value: 0.0
+
 
 
    .. py:attribute:: num_datapoints
@@ -132,7 +140,7 @@ Package Contents
    .. py:method:: __getitem__(idx)
 
 
-.. py:class:: MultiLabelDataset(train_set: torch.LongTensor, train_indices_target, target_dim: int, torch_ordered_shaped_bpe_entities: torch.LongTensor)
+.. py:class:: MultiLabelDataset(train_set: torch.LongTensor, train_indices_target, target_dim: int, torch_ordered_shaped_bpe_entities: torch.LongTensor, label_smoothing_rate: float = 0.0)
 
    Bases: :py:obj:`dicee.dataset_classes._storage.WorkerDataset`
 
@@ -150,6 +158,8 @@ Package Contents
    :type target_dim: int
    :param torch_ordered_shaped_bpe_entities: Ordered BPE entity representations.
    :type torch_ordered_shaped_bpe_entities: torch.LongTensor
+   :param label_smoothing_rate: Smooths targets as in :class:`KvsAll` (default ``0.0``).
+   :type label_smoothing_rate: float, optional
 
 
    .. py:attribute:: train_set
@@ -165,6 +175,11 @@ Package Contents
 
 
    .. py:attribute:: torch_ordered_shaped_bpe_entities
+
+
+   .. py:attribute:: label_smoothing_rate
+      :value: 0.0
+
 
 
    .. py:attribute:: collate_fn
@@ -279,8 +294,6 @@ Package Contents
 
 
    .. py:attribute:: neg_ratio
-      :value: None
-
 
 
    .. py:attribute:: label_smoothing_rate
@@ -382,8 +395,6 @@ Package Contents
 
 
    .. py:attribute:: neg_ratio
-      :value: None
-
 
 
    .. py:attribute:: num_entities
@@ -557,6 +568,9 @@ Package Contents
    :type neg_sample_ratio: int, optional
    :param label_smoothing_rate: Label smoothing coefficient (default ``0.0``).
    :type label_smoothing_rate: float, optional
+   :param seed: Seeds a local generator for the negatives and their shuffle, leaving
+                the global RNG untouched. ``None`` draws from the global RNG.
+   :type seed: int, optional
 
 
    .. py:attribute:: neg_sample_ratio
@@ -630,8 +644,6 @@ Package Contents
 
 
    .. py:attribute:: neg_sample_ratio
-      :value: None
-
 
 
    .. py:attribute:: label_smoothing_rate
@@ -668,6 +680,12 @@ Package Contents
    :type neg_sample_ratio: int, optional
    :param label_smoothing_rate: Label smoothing coefficient (default ``0.0``).
    :type label_smoothing_rate: float, optional
+   :param seed: Kept for backward compatibility and not used. Negatives are drawn from
+                the global RNG in ``collate_fn``, which ``Execute`` seeds once
+                (``seed_everything(random_seed, workers=True)``) and PyTorch reseeds
+                per DataLoader worker and epoch. Constructing a dataset no longer
+                resets the global RNG.
+   :type seed: int, optional
 
 
    .. py:attribute:: label_smoothing_rate

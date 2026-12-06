@@ -169,7 +169,7 @@
 <section id="query-types">
 <h2>Query Types<a class="headerlink" href="#query-types" title="Link to this heading"></a></h2>
 <section id="hop-projection-1p">
-<h3>1-hop Projection (<code class="docutils literal notranslate"><span class="pre">1p</span></code>)<a class="headerlink" href="#hop-projection-1p" title="Link to this heading"></a></h3>
+<span id="1-hop-projection-1p"></span><h3>1-hop Projection (<code class="docutils literal notranslate"><span class="pre">1p</span></code>)<a class="headerlink" href="#hop-projection-1p" title="Link to this heading"></a></h3>
 <p><strong>Logical Form:</strong> <code class="docutils literal notranslate"><span class="pre">?x</span> <span class="pre">:</span> <span class="pre">∃x.</span> <span class="pre">r(anchor,</span> <span class="pre">x)</span></code></p>
 <p><strong>Natural Language:</strong> “What entities are related to the anchor via relation r?”</p>
 <p><strong>Example:</strong></p>
@@ -197,7 +197,7 @@ F9M167   --hasSibling-&gt; ?
 </section>
 <hr class="docutils" />
 <section id="hop-projection-2p">
-<h3>2-hop Projection (<code class="docutils literal notranslate"><span class="pre">2p</span></code>)<a class="headerlink" href="#hop-projection-2p" title="Link to this heading"></a></h3>
+<span id="2-hop-projection-2p"></span><h3>2-hop Projection (<code class="docutils literal notranslate"><span class="pre">2p</span></code>)<a class="headerlink" href="#hop-projection-2p" title="Link to this heading"></a></h3>
 <p><strong>Logical Form:</strong> <code class="docutils literal notranslate"><span class="pre">?x</span> <span class="pre">:</span> <span class="pre">∃y.</span> <span class="pre">r1(anchor,</span> <span class="pre">y)</span> <span class="pre">∧</span> <span class="pre">r2(y,</span> <span class="pre">x)</span></code></p>
 <p><strong>Natural Language:</strong> “Follow relation r1, then relation r2”</p>
 <p><strong>Example:</strong></p>
@@ -221,7 +221,7 @@ F9M167   --hasSibling-&gt; y --married-&gt; ?
 </section>
 <hr class="docutils" />
 <section id="hop-projection-3p">
-<h3>3-hop Projection (<code class="docutils literal notranslate"><span class="pre">3p</span></code>)<a class="headerlink" href="#hop-projection-3p" title="Link to this heading"></a></h3>
+<span id="3-hop-projection-3p"></span><h3>3-hop Projection (<code class="docutils literal notranslate"><span class="pre">3p</span></code>)<a class="headerlink" href="#hop-projection-3p" title="Link to this heading"></a></h3>
 <p><strong>Logical Form:</strong> <code class="docutils literal notranslate"><span class="pre">?x</span> <span class="pre">:</span> <span class="pre">∃y,z.</span> <span class="pre">r1(anchor,</span> <span class="pre">y)</span> <span class="pre">∧</span> <span class="pre">r2(y,</span> <span class="pre">z)</span> <span class="pre">∧</span> <span class="pre">r3(z,</span> <span class="pre">x)</span></code></p>
 <p><strong>Natural Language:</strong> “Follow a chain of 3 relations”</p>
 <p><strong>Example:</strong></p>
@@ -245,7 +245,7 @@ F9M167   --hasSibling-&gt; y --married-&gt; z --type-&gt; ?
 </section>
 <hr class="docutils" />
 <section id="way-intersection-2i">
-<h3>2-way Intersection (<code class="docutils literal notranslate"><span class="pre">2i</span></code>)<a class="headerlink" href="#way-intersection-2i" title="Link to this heading"></a></h3>
+<span id="2-way-intersection-2i"></span><h3>2-way Intersection (<code class="docutils literal notranslate"><span class="pre">2i</span></code>)<a class="headerlink" href="#way-intersection-2i" title="Link to this heading"></a></h3>
 <p><strong>Logical Form:</strong> <code class="docutils literal notranslate"><span class="pre">?x</span> <span class="pre">:</span> <span class="pre">r1(anchor1,</span> <span class="pre">x)</span> <span class="pre">∧</span> <span class="pre">r2(anchor2,</span> <span class="pre">x)</span></code></p>
 <p><strong>Natural Language:</strong> “Entities satisfying both conditions”</p>
 <p><strong>Example:</strong></p>
@@ -268,7 +268,7 @@ PersonA   --hasChild-&gt; ? &lt;-married- PersonB
 </section>
 <hr class="docutils" />
 <section id="way-intersection-3i">
-<h3>3-way Intersection (<code class="docutils literal notranslate"><span class="pre">3i</span></code>)<a class="headerlink" href="#way-intersection-3i" title="Link to this heading"></a></h3>
+<span id="3-way-intersection-3i"></span><h3>3-way Intersection (<code class="docutils literal notranslate"><span class="pre">3i</span></code>)<a class="headerlink" href="#way-intersection-3i" title="Link to this heading"></a></h3>
 <p><strong>Logical Form:</strong> <code class="docutils literal notranslate"><span class="pre">?x</span> <span class="pre">:</span> <span class="pre">r1(anchor1,</span> <span class="pre">x)</span> <span class="pre">∧</span> <span class="pre">r2(anchor2,</span> <span class="pre">x)</span> <span class="pre">∧</span> <span class="pre">r3(anchor3,</span> <span class="pre">x)</span></code></p>
 <p><strong>Natural Language:</strong> “Entities satisfying all three conditions”</p>
 <p><strong>Example:</strong></p>
@@ -351,7 +351,7 @@ PersonA   --hasChild-&gt; ? &lt;-married- PersonB
 </section>
 <hr class="docutils" />
 <section id="way-union-2u">
-<h3>2-way Union (<code class="docutils literal notranslate"><span class="pre">2u</span></code>)<a class="headerlink" href="#way-union-2u" title="Link to this heading"></a></h3>
+<span id="2-way-union-2u"></span><h3>2-way Union (<code class="docutils literal notranslate"><span class="pre">2u</span></code>)<a class="headerlink" href="#way-union-2u" title="Link to this heading"></a></h3>
 <p><strong>Logical Form:</strong> <code class="docutils literal notranslate"><span class="pre">?x</span> <span class="pre">:</span> <span class="pre">r1(anchor1,</span> <span class="pre">x)</span> <span class="pre">∨</span> <span class="pre">r2(anchor2,</span> <span class="pre">x)</span></code></p>
 <p><strong>Natural Language:</strong> “Entities satisfying either condition”</p>
 <p><strong>Example:</strong></p>
@@ -404,7 +404,7 @@ PersonA   --hasChild-&gt; ? &lt;-married- PersonB
 <section id="usage-examples">
 <h2>Usage Examples<a class="headerlink" href="#usage-examples" title="Link to this heading"></a></h2>
 <section id="complete-training-query-workflow">
-<h3>Complete Training &amp; Query Workflow<a class="headerlink" href="#complete-training-query-workflow" title="Link to this heading"></a></h3>
+<span id="complete-training--query-workflow"></span><h3>Complete Training &amp; Query Workflow<a class="headerlink" href="#complete-training-query-workflow" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dicee.executer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Execute</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dicee.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">Namespace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dicee</span><span class="w"> </span><span class="kn">import</span> <span class="n">KGE</span>
@@ -559,7 +559,7 @@ PersonA   --hasChild-&gt; ? &lt;-married- PersonB
 <section id="performance-tips">
 <h2>Performance Tips<a class="headerlink" href="#performance-tips" title="Link to this heading"></a></h2>
 <section id="model-selection">
-<h3>1. Model Selection<a class="headerlink" href="#model-selection" title="Link to this heading"></a></h3>
+<span id="1-model-selection"></span><h3>1. Model Selection<a class="headerlink" href="#model-selection" title="Link to this heading"></a></h3>
 <p><strong>Best models for multi-hop reasoning:</strong></p>
 <ul class="simple">
 <li><p>✅ <code class="docutils literal notranslate"><span class="pre">Keci</span></code> — Clifford algebra, strong reasoning</p></li>
@@ -569,7 +569,7 @@ PersonA   --hasChild-&gt; ? &lt;-married- PersonB
 </ul>
 </section>
 <section id="training-configuration">
-<h3>2. Training Configuration<a class="headerlink" href="#training-configuration" title="Link to this heading"></a></h3>
+<span id="2-training-configuration"></span><h3>2. Training Configuration<a class="headerlink" href="#training-configuration" title="Link to this heading"></a></h3>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Use AllvsAll for better multi-hop performance</span>
 dicee<span class="w"> </span>--dataset_dir<span class="w"> </span>KGs/Family<span class="w"> </span>--model<span class="w"> </span>Keci<span class="w"> </span>--scoring_technique<span class="w"> </span>AllvsAll
 
@@ -582,7 +582,7 @@ dicee<span class="w"> </span>--dataset_dir<span class="w"> </span>KGs/Family<spa
 </div>
 </section>
 <section id="query-optimization">
-<h3>3. Query Optimization<a class="headerlink" href="#query-optimization" title="Link to this heading"></a></h3>
+<span id="3-query-optimization"></span><h3>3. Query Optimization<a class="headerlink" href="#query-optimization" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Start with smaller k, expand if needed</span>
 <span class="n">predictions</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">answer_multi_hop_query</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>  <span class="c1"># Fast</span>
 <span class="k">if</span> <span class="ow">not</span> <span class="n">enough_results</span><span class="p">(</span><span class="n">predictions</span><span class="p">):</span>
@@ -603,7 +603,7 @@ dicee<span class="w"> </span>--dataset_dir<span class="w"> </span>KGs/Family<spa
 </div>
 </section>
 <section id="benchmarking">
-<h3>4. Benchmarking<a class="headerlink" href="#benchmarking" title="Link to this heading"></a></h3>
+<span id="4-benchmarking"></span><h3>4. Benchmarking<a class="headerlink" href="#benchmarking" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">benchmark_query</span><span class="p">(</span><span class="n">query_type</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_runs</span><span class="o">=</span><span class="mi">10</span><span class="p">):</span>
@@ -630,7 +630,7 @@ dicee<span class="w"> </span>--dataset_dir<span class="w"> </span>KGs/Family<spa
 </section>
 <hr class="docutils" />
 <section id="common-patterns-use-cases">
-<h2>Common Patterns &amp; Use Cases<a class="headerlink" href="#common-patterns-use-cases" title="Link to this heading"></a></h2>
+<span id="common-patterns--use-cases"></span><h2>Common Patterns &amp; Use Cases<a class="headerlink" href="#common-patterns-use-cases" title="Link to this heading"></a></h2>
 <section id="social-network-analysis">
 <h3>Social Network Analysis<a class="headerlink" href="#social-network-analysis" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Find mutual friends</span>
@@ -678,7 +678,7 @@ dicee<span class="w"> </span>--dataset_dir<span class="w"> </span>KGs/Family<spa
 </section>
 <hr class="docutils" />
 <section id="limitations-considerations">
-<h2>Limitations &amp; Considerations<a class="headerlink" href="#limitations-considerations" title="Link to this heading"></a></h2>
+<span id="limitations--considerations"></span><h2>Limitations &amp; Considerations<a class="headerlink" href="#limitations-considerations" title="Link to this heading"></a></h2>
 <section id="limitations">
 <h3>Limitations<a class="headerlink" href="#limitations" title="Link to this heading"></a></h3>
 <ol class="arabic simple">

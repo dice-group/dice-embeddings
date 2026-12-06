@@ -1359,12 +1359,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -1787,12 +1787,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -2149,10 +2149,10 @@ Package Contents
 
    .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, None]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -2714,12 +2714,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -3378,12 +3378,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -3985,12 +3985,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -4461,16 +4461,25 @@ Package Contents
 
 
 
-   .. py:method:: score(h, r, t)
+   .. py:method:: score(h: torch.FloatTensor, r: torch.FloatTensor, t: torch.FloatTensor) -> torch.FloatTensor
+
+      Score triples from their real-valued head, relation and tail embeddings.
+
+      :param h: Head embeddings, shape ``(batch_size, embedding_dim)``.
+      :param r: Relation embeddings, shape ``(batch_size, embedding_dim)``.
+      :param t: Tail embeddings, shape ``(batch_size, embedding_dim)``.
+
+      :returns: Scores of shape ``(batch_size,)``, matching :meth:`forward_k_vs_all` at the tail columns.
+
 
 
    .. py:method:: forward_triples(x: torch.Tensor) -> torch.FloatTensor
 
-      Parameter
-      ---------
-      x: torch.LongTensor with (n,3) shape
+      Score a batch of triples.
 
-      :rtype: torch.FloatTensor with (n) shape
+      :param x: Integer tensor of shape ``(batch_size, 3)``.
+
+      :returns: Scores of shape ``(batch_size,)``.
 
 
 
@@ -4790,6 +4799,27 @@ Package Contents
       x: torch.LongTensor with (n,2) shape
 
       :rtype: torch.FloatTensor with (n, |E|) shape
+
+
+
+   .. py:method:: forward_triples(x: torch.Tensor) -> torch.FloatTensor
+
+      Score triples with the transformer head used by :meth:`forward_k_vs_all`.
+
+      :param x: Integer tensor of shape ``(batch_size, 3)``.
+
+      :returns: Scores of shape ``(batch_size,)``.
+
+
+
+   .. py:method:: forward_k_vs_sample(x: torch.LongTensor, target_entity_idx: torch.LongTensor) -> torch.FloatTensor
+
+      Score each (head, relation) pair against its sampled target entities.
+
+      :param x: Integer tensor of shape ``(batch_size, 2)``.
+      :param target_entity_idx: Integer tensor of shape ``(batch_size, k)``.
+
+      :returns: Scores of shape ``(batch_size, k)``.
 
 
 
@@ -5134,12 +5164,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -5587,12 +5617,12 @@ Package Contents
 
 
 
-   .. py:method:: get_embeddings() -> Tuple[numpy.ndarray, numpy.ndarray]
+   .. py:method:: get_embeddings() -> Tuple[torch.Tensor, torch.Tensor]
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 
@@ -5623,9 +5653,6 @@ Package Contents
    .. py:attribute:: num_sample
       :value: 50
 
-
-
-   .. py:attribute:: gamma
 
 
    .. py:attribute:: roots
@@ -5837,9 +5864,6 @@ Package Contents
 
 
    .. py:attribute:: m
-
-
-   .. py:attribute:: x_values
 
 
    .. py:method:: forward_triples(idx_triple)

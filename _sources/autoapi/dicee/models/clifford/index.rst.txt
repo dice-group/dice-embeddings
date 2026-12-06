@@ -284,16 +284,25 @@ Module Contents
 
 
 
-   .. py:method:: score(h, r, t)
+   .. py:method:: score(h: torch.FloatTensor, r: torch.FloatTensor, t: torch.FloatTensor) -> torch.FloatTensor
+
+      Score triples from their real-valued head, relation and tail embeddings.
+
+      :param h: Head embeddings, shape ``(batch_size, embedding_dim)``.
+      :param r: Relation embeddings, shape ``(batch_size, embedding_dim)``.
+      :param t: Tail embeddings, shape ``(batch_size, embedding_dim)``.
+
+      :returns: Scores of shape ``(batch_size,)``, matching :meth:`forward_k_vs_all` at the tail columns.
+
 
 
    .. py:method:: forward_triples(x: torch.Tensor) -> torch.FloatTensor
 
-      Parameter
-      ---------
-      x: torch.LongTensor with (n,3) shape
+      Score a batch of triples.
 
-      :rtype: torch.FloatTensor with (n) shape
+      :param x: Integer tensor of shape ``(batch_size, 3)``.
+
+      :returns: Scores of shape ``(batch_size,)``.
 
 
 
@@ -335,6 +344,27 @@ Module Contents
       x: torch.LongTensor with (n,2) shape
 
       :rtype: torch.FloatTensor with (n, |E|) shape
+
+
+
+   .. py:method:: forward_triples(x: torch.Tensor) -> torch.FloatTensor
+
+      Score triples with the transformer head used by :meth:`forward_k_vs_all`.
+
+      :param x: Integer tensor of shape ``(batch_size, 3)``.
+
+      :returns: Scores of shape ``(batch_size,)``.
+
+
+
+   .. py:method:: forward_k_vs_sample(x: torch.LongTensor, target_entity_idx: torch.LongTensor) -> torch.FloatTensor
+
+      Score each (head, relation) pair against its sampled target entities.
+
+      :param x: Integer tensor of shape ``(batch_size, 2)``.
+      :param target_entity_idx: Integer tensor of shape ``(batch_size, k)``.
+
+      :returns: Scores of shape ``(batch_size, k)``.
 
 
 

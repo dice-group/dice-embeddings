@@ -152,10 +152,10 @@ Module Contents
       :abstractmethod:
 
 
-      Return the entity and relation embedding matrices as numpy arrays.
+      Return the entity and relation embedding matrices as detached tensors.
 
-      :returns: * **entity_embeddings** (*numpy.ndarray*) -- Shape ``(num_entities, embedding_dim)``.
-                * **relation_embeddings** (*numpy.ndarray*) -- Shape ``(num_relations, embedding_dim)``.
+      :returns: * **entity_embeddings** (*torch.Tensor*) -- Shape ``(num_entities, embedding_dim)``.
+                * **relation_embeddings** (*torch.Tensor*) -- Shape ``(num_relations, embedding_dim)``.
 
 
 

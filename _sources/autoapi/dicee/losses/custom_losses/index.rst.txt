@@ -21,6 +21,14 @@ dicee.losses.custom_losses
 
 
 
+Attributes
+----------
+
+.. autoapisummary::
+
+   dicee.losses.custom_losses.SELF_SMOOTHING_LOSSES
+
+
 Classes
 -------
 
@@ -39,8 +47,28 @@ Classes
    dicee.losses.custom_losses.ACLS
 
 
+Functions
+---------
+
+.. autoapisummary::
+
+   dicee.losses.custom_losses.dataset_label_smoothing_rate
+
+
 Module Contents
 ---------------
+
+.. py:data:: SELF_SMOOTHING_LOSSES
+
+.. py:function:: dataset_label_smoothing_rate(loss_fn: Optional[str], label_smoothing_rate: float) -> float
+
+   Return the label smoothing rate a training dataset should apply.
+
+   :param loss_fn: The configured ``loss_fn`` name, or ``None`` for the default loss.
+   :param label_smoothing_rate: The configured ``label_smoothing_rate``.
+
+   :returns: ``0.0`` when ``loss_fn`` smooths targets itself, else ``label_smoothing_rate``.
+
 
 .. py:class:: DefaultBCELoss
 

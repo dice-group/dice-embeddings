@@ -316,12 +316,12 @@ as when the checkpoint was written.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="dicee.models.fsdp_models.FSDPShardedEntityModel.get_embeddings">
 <span class="sig-name descname"><span class="pre">get_embeddings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/dicee/models/fsdp_models.html#FSDPShardedEntityModel.get_embeddings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dicee.models.fsdp_models.FSDPShardedEntityModel.get_embeddings" title="Link to this definition"></a></dt>
-<dd><p>Return the entity and relation embedding matrices as numpy arrays.</p>
+<dd><p>Return the entity and relation embedding matrices as detached tensors.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><ul class="simple">
-<li><p><strong>entity_embeddings</strong> (<em>numpy.ndarray</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_entities,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
-<li><p><strong>relation_embeddings</strong> (<em>numpy.ndarray</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_relations,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
+<li><p><strong>entity_embeddings</strong> (<em>torch.Tensor</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_entities,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
+<li><p><strong>relation_embeddings</strong> (<em>torch.Tensor</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_relations,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
 </ul>
 </p>
 </dd>

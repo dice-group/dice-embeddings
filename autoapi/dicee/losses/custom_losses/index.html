@@ -80,7 +80,9 @@
 <li class="toctree-l3 current"><a class="reference internal" href="../index.html">dicee.losses</a><ul class="current">
 <li class="toctree-l4 current"><a class="reference internal" href="../index.html#submodules">Submodules</a><ul class="current">
 <li class="toctree-l5 current"><a class="current reference internal" href="#">dicee.losses.custom_losses</a><ul>
+<li class="toctree-l6"><a class="reference internal" href="#attributes">Attributes</a></li>
 <li class="toctree-l6"><a class="reference internal" href="#classes">Classes</a></li>
+<li class="toctree-l6"><a class="reference internal" href="#functions">Functions</a></li>
 <li class="toctree-l6"><a class="reference internal" href="#module-contents">Module Contents</a></li>
 </ul>
 </li>
@@ -146,6 +148,16 @@ they can vary their behavior over training; <code class="docutils literal notran
 detects this once per model (<code class="docutils literal notranslate"><span class="pre">self._loss_needs_epoch</span></code>, set by inspecting
 <code class="docutils literal notranslate"><span class="pre">self.loss.forward</span></code>’s parameters) and forwards the current epoch only to
 losses that declare it.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dicee.losses.custom_losses.SELF_SMOOTHING_LOSSES" title="dicee.losses.custom_losses.SELF_SMOOTHING_LOSSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SELF_SMOOTHING_LOSSES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="classes">
 <h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
 <table class="autosummary longtable docutils align-default">
@@ -186,8 +198,40 @@ losses that declare it.</p>
 </tbody>
 </table>
 </section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dicee.losses.custom_losses.dataset_label_smoothing_rate" title="dicee.losses.custom_losses.dataset_label_smoothing_rate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_label_smoothing_rate</span></code></a>(loss_fn, label_smoothing_rate) → float</p></td>
+<td><p>Return the label smoothing rate a training dataset should apply.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="module-contents">
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="dicee.losses.custom_losses.SELF_SMOOTHING_LOSSES">
+<span class="sig-prename descclassname"><span class="pre">dicee.losses.custom_losses.</span></span><span class="sig-name descname"><span class="pre">SELF_SMOOTHING_LOSSES</span></span><a class="headerlink" href="#dicee.losses.custom_losses.SELF_SMOOTHING_LOSSES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="dicee.losses.custom_losses.dataset_label_smoothing_rate">
+<span class="sig-prename descclassname"><span class="pre">dicee.losses.custom_losses.</span></span><span class="sig-name descname"><span class="pre">dataset_label_smoothing_rate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loss_fn</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label_smoothing_rate</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference internal" href="../../../../_modules/dicee/losses/custom_losses.html#dataset_label_smoothing_rate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dicee.losses.custom_losses.dataset_label_smoothing_rate" title="Link to this definition"></a></dt>
+<dd><p>Return the label smoothing rate a training dataset should apply.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>loss_fn</strong> – The configured <code class="docutils literal notranslate"><span class="pre">loss_fn</span></code> name, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for the default loss.</p></li>
+<li><p><strong>label_smoothing_rate</strong> – The configured <code class="docutils literal notranslate"><span class="pre">label_smoothing_rate</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">0.0</span></code> when <code class="docutils literal notranslate"><span class="pre">loss_fn</span></code> smooths targets itself, else <code class="docutils literal notranslate"><span class="pre">label_smoothing_rate</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="dicee.losses.custom_losses.DefaultBCELoss">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">dicee.losses.custom_losses.</span></span><span class="sig-name descname"><span class="pre">DefaultBCELoss</span></span><a class="reference internal" href="../../../../_modules/dicee/losses/custom_losses.html#DefaultBCELoss"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dicee.losses.custom_losses.DefaultBCELoss" title="Link to this definition"></a></dt>

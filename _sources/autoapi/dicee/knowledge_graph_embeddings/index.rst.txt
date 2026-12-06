@@ -48,7 +48,7 @@ Module Contents
    .. py:method:: generate(h='', r='')
 
 
-   .. py:method:: eval_lp_performance(dataset=List[Tuple[str, str, str]], filtered=True, *, tie_policy=None, tie_seed=None)
+   .. py:method:: eval_lp_performance(dataset: List[Tuple[str, str, str]], filtered: bool = True, *, tie_policy=None, tie_seed=None)
 
       Evaluate head/tail ranks, inheriting saved tie settings unless overridden.
 

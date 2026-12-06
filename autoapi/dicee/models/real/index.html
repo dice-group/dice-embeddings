@@ -596,12 +596,12 @@ ISWC 2021.  <a class="reference external" href="https://arxiv.org/abs/2101.09090
 <dl class="py method">
 <dt class="sig sig-object py" id="dicee.models.real.Shallom.get_embeddings">
 <span class="sig-name descname"><span class="pre">get_embeddings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../../../_modules/dicee/models/real.html#Shallom.get_embeddings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#dicee.models.real.Shallom.get_embeddings" title="Link to this definition"></a></dt>
-<dd><p>Return the entity and relation embedding matrices as numpy arrays.</p>
+<dd><p>Return the entity and relation embedding matrices as detached tensors.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><ul class="simple">
-<li><p><strong>entity_embeddings</strong> (<em>numpy.ndarray</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_entities,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
-<li><p><strong>relation_embeddings</strong> (<em>numpy.ndarray</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_relations,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
+<li><p><strong>entity_embeddings</strong> (<em>torch.Tensor</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_entities,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
+<li><p><strong>relation_embeddings</strong> (<em>torch.Tensor</em>) – Shape <code class="docutils literal notranslate"><span class="pre">(num_relations,</span> <span class="pre">embedding_dim)</span></code>.</p></li>
 </ul>
 </p>
 </dd>

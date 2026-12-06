@@ -103,9 +103,37 @@
 <span class="sd">losses that declare it.</span>
 <span class="sd">"""</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
+
 <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">torch</span><span class="w"> </span><span class="kn">import</span> <span class="n">nn</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="kn">import</span> <span class="n">functional</span> <span class="k">as</span> <span class="n">F</span>
+
+<span class="c1"># ``loss_fn`` values whose loss smooths the targets itself. Datasets must then</span>
+<span class="c1"># yield hard labels, otherwise the targets are smoothed twice.</span>
+<span class="n">SELF_SMOOTHING_LOSSES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span>
+    <span class="s2">"LS"</span><span class="p">,</span>
+    <span class="s2">"CombinedLSandLR"</span><span class="p">,</span>
+    <span class="s2">"AggregatedLSandLR"</span><span class="p">,</span>
+    <span class="s2">"AdaptiveLabelSmoothingLoss"</span><span class="p">,</span>
+    <span class="s2">"CombinedAdaptiveLSandAdaptiveLR"</span><span class="p">,</span>
+<span class="p">})</span>
+
+
+<div class="viewcode-block" id="dataset_label_smoothing_rate">
+<a class="viewcode-back" href="../../../autoapi/dicee/losses/custom_losses/index.html#dicee.losses.custom_losses.dataset_label_smoothing_rate">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">dataset_label_smoothing_rate</span><span class="p">(</span><span class="n">loss_fn</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">label_smoothing_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the label smoothing rate a training dataset should apply.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        loss_fn: The configured ``loss_fn`` name, or ``None`` for the default loss.</span>
+<span class="sd">        label_smoothing_rate: The configured ``label_smoothing_rate``.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``0.0`` when ``loss_fn`` smooths targets itself, else ``label_smoothing_rate``.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="n">loss_fn</span> <span class="ow">in</span> <span class="n">SELF_SMOOTHING_LOSSES</span> <span class="k">else</span> <span class="n">label_smoothing_rate</span></div>
+
 
 
 <div class="viewcode-block" id="DefaultBCELoss">
