@@ -15,7 +15,8 @@ class Keci(BaseKGE):
     is parameterised by two non-negative integers *p* and *q*:
 
     * ``p = 0, q = 0`` — reduces to a standard bilinear (DistMult-like) model.
-    * ``p = 0, q = 1`` — equivalent to ComplEx.
+    * ``p = 0, q = 1`` — ComplEx-like. It matches ComplEx only when the learned
+      ``q`` coefficient equals 1, because the tail is not scaled by it.
     * Larger ``p`` and ``q`` capture higher-order geometric interactions.
 
     The embedding dimension must satisfy ``embedding_dim % (p + q + 1) == 0``;
@@ -305,7 +306,7 @@ class Keci(BaseKGE):
             sigma_qq = 0
 
         if self.p >= 1 and self.q >= 1:
-            sigma_pq = torch.zeros(n, self.r, self.p, self.q)
+            sigma_pq = torch.zeros(n, self.r, self.p, self.q, device=hp.device)
             for i in range(self.p):
                 for j in range(self.q):
                     sigma_pq[:, :, i, j] = hp[:, :, i] * rq[:, :, j] - hq[:, :, j] * rp[:, :, i]
@@ -380,7 +381,7 @@ class Keci(BaseKGE):
         else:
             sigma_qq = 0
 
-        if self.p >= 2 and self.q >= 2:
+        if self.p >= 1 and self.q >= 1:
             sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3]).unsqueeze(-1)
         else:
             sigma_pq = 0
@@ -525,7 +526,7 @@ class Keci(BaseKGE):
         else:
             sigma_qq = 0
 
-        if self.p >= 2 and self.q >= 2:
+        if self.p >= 1 and self.q >= 1:
             sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3]).unsqueeze(-1)
         else:
             sigma_pq = 0
@@ -583,7 +584,7 @@ class Keci(BaseKGE):
         else:
             sigma_qq = 0
 
-        if self.p >= 2 and self.q >= 2:
+        if self.p >= 1 and self.q >= 1:
             sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3])
         else:
             sigma_pq = 0
@@ -924,16 +925,16 @@ class DeCaL(BaseKGE):
         else:
             sigma_rr = 0
 
-        if self.p >= 2 and self.q >= 2:
+        if self.p >= 1 and self.q >= 1:
             sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3]).squeeze(-1)
         else:
             sigma_pq = 0
 
-        if self.p >= 2 and self.r >= 2:
+        if self.p >= 1 and self.r >= 1:
             sigma_pr = torch.sum(self.compute_sigma_pr(hp=hp, hk=hk, rp=rp, rk=rk), dim=[1, 2, 3]).squeeze(-1)
         else:
             sigma_pr = 0
-        if self.q >= 2 and self.r >= 2:
+        if self.q >= 1 and self.r >= 1:
             sigma_qr = torch.sum(self.compute_sigma_qr(hq=hq, hk=hk, rq=rq, rk=rk), dim=[1, 2, 3]).squeeze(-1)
         else:
             sigma_qr = 0
@@ -1139,15 +1140,15 @@ class DeCaL(BaseKGE):
         else:
             sigma_rr = 0
 
-        if self.p >= 2 and self.q >= 2:
+        if self.p >= 1 and self.q >= 1:
             sigma_pq = torch.sum(self.compute_sigma_pq(hp=hp, hq=hq, rp=rp, rq=rq), dim=[1, 2, 3]).unsqueeze(-1)
         else:
             sigma_pq = 0
-        if self.p >= 2 and self.r >= 2:
+        if self.p >= 1 and self.r >= 1:
             sigma_pr = torch.sum(self.compute_sigma_pr(hp=hp, hk=hk, rp=rp, rk=rk), dim=[1, 2, 3]).unsqueeze(-1)
         else:
             sigma_pr = 0
-        if self.q >= 2 and self.r >= 2:
+        if self.q >= 1 and self.r >= 1:
             sigma_qr = torch.sum(self.compute_sigma_qr(hq=hq, hk=hk, rq=rq, rk=rk), dim=[1, 2, 3]).unsqueeze(-1)
         else:
             sigma_qr = 0

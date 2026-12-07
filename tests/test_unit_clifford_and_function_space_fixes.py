@@ -4,6 +4,8 @@ Covers:
 - Keci/CKeci/DeCaL triple scores do not depend on the other triples in the batch (p > 0)
 - Keci triple, KvsAll and KvsSample scores agree, including KvsSample with p > 0
 - Keci.score returns one score per triple when p >= 2 or q >= 2
+- Keci and DeCaL add the mixed-signature bivector terms (sigma_pq, sigma_pr, sigma_qr) whenever both
+  signatures are >= 1, as Eq. 14 of the Keci paper defines them (they were skipped unless both were >= 2)
 - CKeci keeps its dimension-scaling coefficients fixed
 - KeciTransformer scores triples and samples with its transformer head
 - DeCaL applies its coefficients when scoring triples, including with unused dimensions
@@ -183,3 +185,60 @@ def test_function_space_buffers_follow_model_device():
     model = LFMult(_args(embedding_dim=8)).to(torch.float64)
     assert model.x_values.dtype == torch.float64
     assert np.isclose(model.x_values[-1].item(), 1.0)
+
+
+def _cross(h_a, h_b, r_a, r_b) -> torch.Tensor:
+    """sum_{i,j} (h_i r_j - h_j r_i) over the r blocks for one pair of signatures; shape (B,)."""
+    return (torch.einsum("brp,brq->b", h_a, r_b) - torch.einsum("brq,brp->b", h_b, r_a))
+
+
+def _keci_sigma_pq(model, triples) -> torch.Tensor:
+    h, r, _ = model.get_triple_representation(triples)
+    _, hp, hq = model.construct_cl_multivector(h, r=model.r, p=model.p, q=model.q)
+    _, rp, rq = model.construct_cl_multivector(r, r=model.r, p=model.p, q=model.q)
+    hp, hq, rp, rq = model.apply_coefficients(hp, hq, rp, rq)
+    return _cross(hp, hq, rp, rq)
+
+
+@pytest.mark.parametrize("p,q", [(1, 1), (2, 1), (1, 2)])
+def test_keci_includes_sigma_pq_when_p_and_q_are_at_least_one(p, q, monkeypatch):
+    model = _model(Keci, p=p, q=q)
+    targets = TRIPLES[:, 2:]
+    with torch.no_grad():
+        expected_term = _keci_sigma_pq(model, TRIPLES)
+        full = {
+            "triples": model.forward_triples(TRIPLES),
+            "k_vs_all": model.forward_k_vs_all(TRIPLES[:, :2]).gather(1, targets).squeeze(1),
+            "k_vs_sample": model.forward_k_vs_sample(TRIPLES[:, :2], targets).squeeze(1),
+            "score": model.score(*model.get_triple_representation(TRIPLES)),
+        }
+        monkeypatch.setattr(model, "compute_sigma_pq", lambda *, hp, hq, rp, rq: torch.zeros(len(hp), model.r, p, q))
+        without = {
+            "triples": model.forward_triples(TRIPLES),
+            "k_vs_all": model.forward_k_vs_all(TRIPLES[:, :2]).gather(1, targets).squeeze(1),
+            "k_vs_sample": model.forward_k_vs_sample(TRIPLES[:, :2], targets).squeeze(1),
+            "score": model.score(*model.get_triple_representation(TRIPLES)),
+        }
+    assert expected_term.abs().sum() > 0
+    for path in full:
+        assert torch.allclose(full[path] - without[path], expected_term, atol=1e-5), path
+
+
+def test_decal_includes_mixed_bivector_terms_when_signatures_are_at_least_one(monkeypatch):
+    model = _model(DeCaL, p=1, q=1, r=1, embedding_dim=16)
+    with torch.no_grad():
+        h, r, _ = model.get_triple_representation(TRIPLES)
+        h0, hp, hq, hk = model.construct_cl_multivector(h, re=model.re, p=1, q=1, r=1)
+        r0, rp, rq, rk = model.construct_cl_multivector(r, re=model.re, p=1, q=1, r=1)
+        _, hp, hq, hk, _, rp, rq, rk = model.apply_coefficients(h0, hp, hq, hk, r0, rp, rq, rk)
+        expected_term = _cross(hp, hq, rp, rq) + _cross(hp, hk, rp, rk) + _cross(hq, hk, rq, rk)
+
+        full_triples = model.forward_triples(TRIPLES)
+        full_k_vs_all = model.forward_k_vs_all(TRIPLES[:, :2])[torch.arange(len(TRIPLES)), TRIPLES[:, 2]]
+        for name in ("compute_sigma_pq", "compute_sigma_pr", "compute_sigma_qr"):
+            monkeypatch.setattr(model, name, lambda **kw: torch.zeros(len(TRIPLES), model.re, 1, 1))
+        without_triples = model.forward_triples(TRIPLES)
+        without_k_vs_all = model.forward_k_vs_all(TRIPLES[:, :2])[torch.arange(len(TRIPLES)), TRIPLES[:, 2]]
+    assert expected_term.abs().sum() > 0
+    assert torch.allclose(full_triples - without_triples, expected_term, atol=1e-5)
+    assert torch.allclose(full_k_vs_all - without_k_vs_all, expected_term, atol=1e-5)
