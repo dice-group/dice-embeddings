@@ -122,7 +122,8 @@ class Namespace(argparse.Namespace):
         self.normalization: str = "None"
         """ LayerNorm, BatchNorm1d, or None """
 
-        self.init_param: Optional[str] = None
+        self.init_param: Optional[str] = 'xavier_normal'
+        """Embedding initialisation: 'xavier_normal' (default) or None/'None' for PyTorch's N(0, 1)."""
         """ xavier_normal or None"""
 
         self.gradient_accumulation_steps: int = 0

@@ -38,7 +38,7 @@ Systematically diagnose and improve the link prediction metrics (MRR, HITS@k) fo
 - Default `lr=0.1` with Adam. Oscillating loss → try `lr=0.01`. Barely decreasing → try more `num_epochs`.
 - Is train MRR still rising at the last epoch? Use `--eval_every_n_epochs 20` to plot learning curves instead of guessing.
 - Large `batch_size` with `KvsAll` can exhaust memory silently → OOM or silent NaN. Reduce `batch_size` or switch to `KvsSample`.
-- Adam (default) is robust; SGD needs careful lr scheduling; try `--optim ADOPT` for adaptive gradient clipping.
+- Adam (default) is robust; SGD needs careful lr scheduling; `--optim AdamW` or `RAdam` are alternatives.
 
 ### Layer 5 — Regularisation
 - No dropout → add `--input_dropout_rate 0.1 --hidden_dropout_rate 0.1`.

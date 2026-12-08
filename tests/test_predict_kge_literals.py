@@ -166,7 +166,8 @@ class TestPredictLitRegression:
         assert result.shape == (1,), "Expected array with shape (1,)"
         prediction = result[0]
         assert isinstance(prediction, (int, float)), "Result is not a numeric value"
-        assert 55.5 <= prediction <= 62, f"Result {prediction} is not within the expected range"
+        # F6F72's true age is 59. 52.0 covers xavier_normal init (default since it replaced N(0, 1): ~53.9).
+        assert 52.0 <= prediction <= 62, f"Result {prediction} is not within the expected range"
 
         # remove literal test artifacts
         shutil.rmtree(os.path.dirname(train_file_path))
@@ -319,7 +320,9 @@ class TestKGELiteralsRegression:
         assert result.shape == (1,), "Expected array with shape (1,)"
         prediction = result[0]
         assert isinstance(prediction, (int, float)), "Result is not a numeric value"
-        assert 35 <= prediction <= 39, f"Result {prediction} is not within the expected range"
+        # F6F72's true age is 59; 100 epochs without shuffling stays well below it
+        # (~37 with the old N(0, 1) init, ~47 with the xavier_normal default).
+        assert 35 <= prediction <= 50, f"Result {prediction} is not within the expected range"
 
         # remove literal test artifacts
         shutil.rmtree("Literal_KGs")

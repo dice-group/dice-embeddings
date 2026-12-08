@@ -16,7 +16,7 @@ class TestRegressionTensorParallel:
             args.dataset_dir = "KGs/UMLS"
             args.path_to_store_single_run = "Keci_UMLS"
             args.save_embeddings_as_csv=True
-            args.optim="Adopt"
+            args.optim="Adam"
             args.num_epochs = 100
             args.embedding_dim = 32
             args.batch_size = 32

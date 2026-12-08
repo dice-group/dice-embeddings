@@ -11,6 +11,7 @@ class TestRegressionMuRE:
     def test_k_vs_all(self):
         args = Namespace()
         args.model = "MuRE"
+        args.init_param = None  # thresholds calibrated with PyTorch's N(0, 1) init
         args.dataset_dir = "KGs/UMLS"
         args.optim = "Adam"
         args.num_epochs = 50
@@ -33,6 +34,7 @@ class TestRegressionMuRE:
     def test_neg_sample(self):
         args = Namespace()
         args.model = "MuRE"
+        args.init_param = None  # thresholds calibrated with PyTorch's N(0, 1) init
         args.dataset_dir = "KGs/UMLS"
         args.optim = "Adam"
         args.num_epochs = 50
@@ -57,6 +59,7 @@ class TestRegressionMuRE:
     def test_neg_sample_with_layer_norm(self):
         args = Namespace()
         args.model = "MuRE"
+        args.init_param = None  # thresholds calibrated with PyTorch's N(0, 1) init
         args.dataset_dir = "KGs/UMLS"
         args.optim = "Adam"
         args.num_epochs = 50
@@ -80,6 +83,7 @@ class TestRegressionMuRE:
     def test_kvs_sample(self):
         args = Namespace()
         args.model = "MuRE"
+        args.init_param = None  # thresholds calibrated with PyTorch's N(0, 1) init
         args.dataset_dir = "KGs/UMLS"
         args.optim = "Adam"
         args.num_epochs = 50

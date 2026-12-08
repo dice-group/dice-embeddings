@@ -32,7 +32,7 @@ class PykeenKGE(BaseKGE):
     def __init__(self, args: dict):
         super().__init__(args)
         self.model_kwargs = {'embedding_dim': args['embedding_dim'],
-                             'entity_initializer': None if args['init_param'] is None else torch.nn.init.xavier_normal_,
+                             'entity_initializer': None if args.get('init_param') in (None, 'None') else torch.nn.init.xavier_normal_,
                              "random_seed": args["random_seed"]
                              }
         self.model_kwargs.update(args['pykeen_model_kwargs'])

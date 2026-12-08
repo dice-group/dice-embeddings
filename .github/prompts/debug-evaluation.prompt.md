@@ -68,7 +68,7 @@ To start the diagnosis, share:
   Reduce `batch_size` or switch to `KvsSample`.
 - [ ] **Optimizer choice**  
   Adam (default) is robust. SGD needs careful lr scheduling.  
-  Try `--optim ADOPT` for adaptive gradient clipping.
+  `--optim AdamW` or `RAdam` are alternatives.
 
 ### Layer 5 — Regularisation
 

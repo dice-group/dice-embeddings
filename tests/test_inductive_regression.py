@@ -11,6 +11,7 @@ class TestIndictiveLP:
         args = Namespace()
         args.dataset_dir = 'KGs/UMLS'
         args.model = 'Keci'
+        args.init_param = None  # thresholds calibrated with PyTorch's N(0, 1) init
         args.p = 0
         args.q = 1
         args.embedding_dim = 32

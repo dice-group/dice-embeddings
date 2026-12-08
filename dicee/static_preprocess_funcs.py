@@ -48,6 +48,8 @@ def preprocesses_input_args(args):
     assert args.weight_decay >= 0.0
     args.learning_rate = args.lr
     args.deterministic = True
+    if args.init_param == 'None':
+        args.init_param = None
     assert args.init_param in ['xavier_normal', None]
     # No need to eval. Investigate runtime performance
     args.check_val_every_n_epoch = 10 ** 6  # ,i.e., no eval
