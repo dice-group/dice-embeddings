@@ -4220,7 +4220,8 @@ Package Contents
    is parameterised by two non-negative integers *p* and *q*:
 
    * ``p = 0, q = 0`` — reduces to a standard bilinear (DistMult-like) model.
-   * ``p = 0, q = 1`` — equivalent to ComplEx.
+   * ``p = 0, q = 1`` — ComplEx-like. It matches ComplEx only when the learned
+     ``q`` coefficient equals 1, because the tail is not scaled by it.
    * Larger ``p`` and ``q`` capture higher-order geometric interactions.
 
    The embedding dimension must satisfy ``embedding_dim % (p + q + 1) == 0``;

@@ -6081,7 +6081,8 @@ Cl_{p,q}(R^d) and scores triples via the Clifford product.  The algebra
 is parameterised by two non-negative integers <em>p</em> and <em>q</em>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0,</span> <span class="pre">q</span> <span class="pre">=</span> <span class="pre">0</span></code> — reduces to a standard bilinear (DistMult-like) model.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0,</span> <span class="pre">q</span> <span class="pre">=</span> <span class="pre">1</span></code> — equivalent to ComplEx.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0,</span> <span class="pre">q</span> <span class="pre">=</span> <span class="pre">1</span></code> — ComplEx-like. It matches ComplEx only when the learned
+<code class="docutils literal notranslate"><span class="pre">q</span></code> coefficient equals 1, because the tail is not scaled by it.</p></li>
 <li><p>Larger <code class="docutils literal notranslate"><span class="pre">p</span></code> and <code class="docutils literal notranslate"><span class="pre">q</span></code> capture higher-order geometric interactions.</p></li>
 </ul>
 <p>The embedding dimension must satisfy <code class="docutils literal notranslate"><span class="pre">embedding_dim</span> <span class="pre">%</span> <span class="pre">(p</span> <span class="pre">+</span> <span class="pre">q</span> <span class="pre">+</span> <span class="pre">1)</span> <span class="pre">==</span> <span class="pre">0</span></code>;
