@@ -78,15 +78,6 @@ This document catalogs and organizes the 42 TODO/FIXME markers scattered through
   - **Status:** Open
   - **Action:** Parameterize block_size based on query type
 
-### ADOPT Optimizer
-- **File:** `dicee/models/adopt.py:235, 241`
-  - **Marker:** 
-    - `# TODO: support fused`
-    - `# TODO(crcrpar): [low prec params & their higher prec copy]`
-  - **Issue:** Fused optimizer kernel support and mixed-precision tracking
-  - **Priority:** Low (optimization, not correctness)
-  - **Status:** Open
-
 ### Transformer Models
 - **File:** `dicee/models/transformers.py:252`
   - **Marker:** `# not 100% sure what this is, so far seems to be harmless. TODO investigate`

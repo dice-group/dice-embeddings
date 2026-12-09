@@ -10,6 +10,7 @@ Attributes
 .. autoapisummary::
 
    dicee.models.base_model.logger
+   dicee.models.base_model.OPTIMIZERS
 
 
 Classes
@@ -26,6 +27,9 @@ Module Contents
 ---------------
 
 .. py:data:: logger
+
+.. py:data:: OPTIMIZERS
+   :type:  Dict[str, Callable[..., torch.optim.Optimizer]]
 
 .. py:class:: BaseKGELightning(*args, **kwargs)
 
@@ -272,9 +276,8 @@ Module Contents
 
       The optimiser type is taken from ``self.optimizer_name`` which is set
       in :meth:`BaseKGE.init_params_with_sanity_checking` from the
-      ``--optim`` argument.  Supported values: ``'SGD'``, ``'Adam'``,
-      ``'Adopt'``, ``'AdamW'``, ``'NAdam'``, ``'Adagrad'``, ``'ASGD'``,
-      ``'Muon'``.
+      ``--optim`` argument.  Supported values are the keys of
+      :data:`OPTIMIZERS`.
 
       :param parameters: Model parameters to optimise.  Defaults to
                          ``self.parameters()`` when ``None``.
@@ -282,6 +285,8 @@ Module Contents
 
       :returns: The configured optimiser instance.
       :rtype: torch.optim.Optimizer
+
+      :raises KeyError: If ``self.optimizer_name`` is not a key of :data:`OPTIMIZERS`.
 
 
 

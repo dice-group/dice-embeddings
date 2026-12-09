@@ -393,10 +393,12 @@ Module Contents
 
    .. py:attribute:: init_param
       :type:  Optional[str]
-      :value: None
+      :value: 'xavier_normal'
 
 
-      xavier_normal or None
+      'xavier_normal' (default) or None/'None' for PyTorch's N(0, 1).
+
+      :type: Embedding initialisation
 
 
    .. py:attribute:: gradient_accumulation_steps

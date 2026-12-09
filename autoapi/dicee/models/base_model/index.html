@@ -167,6 +167,9 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#dicee.models.base_model.logger" title="dicee.models.base_model.logger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">logger</span></code></a></p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dicee.models.base_model.OPTIMIZERS" title="dicee.models.base_model.OPTIMIZERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPTIMIZERS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -191,6 +194,11 @@
 <dl class="py data">
 <dt class="sig sig-object py" id="dicee.models.base_model.logger">
 <span class="sig-prename descclassname"><span class="pre">dicee.models.base_model.</span></span><span class="sig-name descname"><span class="pre">logger</span></span><a class="headerlink" href="#dicee.models.base_model.logger" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="dicee.models.base_model.OPTIMIZERS">
+<span class="sig-prename descclassname"><span class="pre">dicee.models.base_model.</span></span><span class="sig-name descname"><span class="pre">OPTIMIZERS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">torch.optim.Optimizer</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#dicee.models.base_model.OPTIMIZERS" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py class">
@@ -445,9 +453,8 @@ There is no need to set it yourself.</p>
 <dd><p>Instantiate and return the optimiser for training.</p>
 <p>The optimiser type is taken from <code class="docutils literal notranslate"><span class="pre">self.optimizer_name</span></code> which is set
 in <a class="reference internal" href="#dicee.models.base_model.BaseKGE.init_params_with_sanity_checking" title="dicee.models.base_model.BaseKGE.init_params_with_sanity_checking"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseKGE.init_params_with_sanity_checking()</span></code></a> from the
-<code class="docutils literal notranslate"><span class="pre">--optim</span></code> argument.  Supported values: <code class="docutils literal notranslate"><span class="pre">'SGD'</span></code>, <code class="docutils literal notranslate"><span class="pre">'Adam'</span></code>,
-<code class="docutils literal notranslate"><span class="pre">'Adopt'</span></code>, <code class="docutils literal notranslate"><span class="pre">'AdamW'</span></code>, <code class="docutils literal notranslate"><span class="pre">'NAdam'</span></code>, <code class="docutils literal notranslate"><span class="pre">'Adagrad'</span></code>, <code class="docutils literal notranslate"><span class="pre">'ASGD'</span></code>,
-<code class="docutils literal notranslate"><span class="pre">'Muon'</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">--optim</span></code> argument.  Supported values are the keys of
+<a class="reference internal" href="#dicee.models.base_model.OPTIMIZERS" title="dicee.models.base_model.OPTIMIZERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">OPTIMIZERS</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>parameters</strong> (<em>iterable</em><em>, </em><em>optional</em>) – Model parameters to optimise.  Defaults to
@@ -458,6 +465,9 @@ in <a class="reference internal" href="#dicee.models.base_model.BaseKGE.init_par
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>torch.optim.Optimizer</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>KeyError</strong> – If <code class="docutils literal notranslate"><span class="pre">self.optimizer_name</span></code> is not a key of <a class="reference internal" href="#dicee.models.base_model.OPTIMIZERS" title="dicee.models.base_model.OPTIMIZERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">OPTIMIZERS</span></code></a>.</p>
 </dd>
 </dl>
 </dd></dl>
