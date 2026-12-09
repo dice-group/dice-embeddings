@@ -42,6 +42,10 @@ class PykeenKGE(BaseKGE):
         if self.name == "MuRE":
             "No Regularizer =>  no Memory Leakage"
             # https://pykeen.readthedocs.io/en/stable/api/pykeen.models.MuRE.html
+            # MuRE falls back to ``entity_initializer_kwargs or dict(std=1e-3)`` (meant for its default normal_),
+            # which xavier_normal_ rejects. Pass explicit, truthy xavier kwargs unless the user provided their own.
+            if self.model_kwargs.get("entity_initializer") is torch.nn.init.xavier_normal_:
+                self.model_kwargs.setdefault("entity_initializer_kwargs", {"gain": 1.0})
         elif self.name == "QuatE":
             self.model_kwargs["entity_regularizer"] = None
             self.model_kwargs["relation_regularizer"] = None
