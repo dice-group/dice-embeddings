@@ -18,6 +18,12 @@ def test_cli_optimizer_default_matches_config():
     assert get_default_arguments([]).optim == Namespace().optim == "Adam"
 
 
+def test_cli_batch_size_default_matches_config():
+    # The CLI defaulted to 32 while Namespace defaults to 1024, which made CLI
+    # KvsAll runs on large KGs roughly 30x slower per epoch.
+    assert get_default_arguments([]).batch_size == Namespace().batch_size == 1024
+
+
 def test_cli_rejects_unknown_optimizer():
     with pytest.raises(SystemExit):
         get_default_arguments(["--optim", "NotAnOptimizer"])
