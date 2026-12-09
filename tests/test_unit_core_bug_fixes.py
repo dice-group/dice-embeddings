@@ -3,7 +3,7 @@
 Covers:
 - hidden_dropout uses hidden_dropout_rate, not input_dropout_rate
 - an unknown init_param falls back to identity init without breaking the optimizer
-- the Adopt optimizer receives weight_decay
+- the optimizer receives weight_decay
 - normalization="None" (the config default) is accepted when building a model directly
 - Evaluator.eval_with_data supports FixedNegSample and AllvsAll
 - filtered ranking does not depend on the removed NumPy 2 alias ``np.Inf``
@@ -45,8 +45,8 @@ def test_unknown_init_param_keeps_optimizer():
     assert isinstance(model.configure_optimizers(), torch.optim.Adam)
 
 
-def test_adopt_receives_weight_decay():
-    model = DistMult(_args(optim="Adopt", weight_decay=0.1))
+def test_optimizer_receives_weight_decay():
+    model = DistMult(_args(optim="AdamW", weight_decay=0.1))
     assert model.configure_optimizers().defaults["weight_decay"] == 0.1
 
 

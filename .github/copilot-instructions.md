@@ -110,6 +110,7 @@ Dataset classes live in `dicee/dataset_classes/`. All are routed through `constr
 | `input_dropout_rate` | 0.0 | Dropout on input embeddings |
 | `hidden_dropout_rate` | 0.0 | Dropout on hidden layer |
 | `normalization` | `"None"` | `"LayerNorm"` \| `"BatchNorm1d"` \| `"None"` |
+| `init_param` | `"xavier_normal"` | `"None"` keeps PyTorch's N(0, 1) embedding init (much worse MRR on UMLS/KINSHIP) |
 
 ### Training
 | Param | Default | Description |
@@ -117,7 +118,7 @@ Dataset classes live in `dicee/dataset_classes/`. All are routed through `constr
 | `num_epochs` | 150 | Training epochs |
 | `batch_size` | 1024 | Mini-batch size |
 | `lr` | 0.1 | Learning rate |
-| `optim` | `"Adam"` | `"Adam"` \| `"SGD"` \| `"ADOPT"` |
+| `optim` | `"Adam"` | Any key of `OPTIMIZERS` in `dicee/models/base_model.py`: `Adam`, `AdamW`, `NAdam`, `RAdam`, `Adamax`, `Adafactor`, `Adagrad`, `Adadelta`, `RMSprop`, `SGD`, `ASGD`, `Muon`, `Adopt` |
 | `weight_decay` | 0.0 | L2 regularization |
 | `neg_ratio` | 0 | Negatives per positive (NegSample) |
 | `label_smoothing_rate` | 0.0 | Label smoothing coefficient |

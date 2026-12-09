@@ -7,6 +7,7 @@ class TestRegressionDistMult:
     def test_k_vs_all(self):
         args = Namespace()
         args.model = 'DistMult'
+        args.init_param = None  # untrained (0 epochs) MRR bounds calibrated with PyTorch's N(0, 1) init
         args.dataset_dir = 'KGs/WN18RR'
         args.optim = 'Adam'
         args.num_epochs = 0
@@ -33,6 +34,7 @@ class TestRegressionDistMult:
     def test_neg_sample(self):
         args = Namespace()
         args.model = 'DistMult'
+        args.init_param = None  # untrained (0 epochs) MRR bounds calibrated with PyTorch's N(0, 1) init
         args.dataset_dir = 'KGs/WN18RR'
         args.optim = 'Adam'
         args.num_epochs = 0

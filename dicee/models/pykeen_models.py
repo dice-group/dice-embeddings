@@ -32,7 +32,7 @@ class PykeenKGE(BaseKGE):
     def __init__(self, args: dict):
         super().__init__(args)
         self.model_kwargs = {'embedding_dim': args['embedding_dim'],
-                             'entity_initializer': None if args['init_param'] is None else torch.nn.init.xavier_normal_,
+                             'entity_initializer': None if args.get('init_param') in (None, 'None') else torch.nn.init.xavier_normal_,
                              "random_seed": args["random_seed"]
                              }
         self.model_kwargs.update(args['pykeen_model_kwargs'])
@@ -42,6 +42,10 @@ class PykeenKGE(BaseKGE):
         if self.name == "MuRE":
             "No Regularizer =>  no Memory Leakage"
             # https://pykeen.readthedocs.io/en/stable/api/pykeen.models.MuRE.html
+            # MuRE falls back to ``entity_initializer_kwargs or dict(std=1e-3)`` (meant for its default normal_),
+            # which xavier_normal_ rejects. Pass explicit, truthy xavier kwargs unless the user provided their own.
+            if self.model_kwargs.get("entity_initializer") is torch.nn.init.xavier_normal_:
+                self.model_kwargs.setdefault("entity_initializer_kwargs", {"gain": 1.0})
         elif self.name == "QuatE":
             self.model_kwargs["entity_regularizer"] = None
             self.model_kwargs["relation_regularizer"] = None

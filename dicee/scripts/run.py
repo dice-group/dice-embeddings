@@ -3,6 +3,7 @@ import json
 
 from dicee.evaluation._filtering import TIE_POLICIES
 from dicee.executer import ContinuousExecute, Execute
+from dicee.models.base_model import OPTIMIZERS
 
 
 def get_default_arguments(description=None):
@@ -76,9 +77,9 @@ def get_default_arguments(description=None):
                         help="Available knowledge graph embedding models. "
                              "To use other knowledge graph embedding models available in python, e.g.,"
                              "**Pykeen_BoxE** and add this into choices")
-    parser.add_argument('--optim', type=str, default='Adopt',
-                        help='An optimizer',
-                        choices=['Adam', 'AdamW', 'SGD', "NAdam", "Adagrad", "ASGD", "Adopt", "Muon"])
+    parser.add_argument('--optim', type=str, default='Adam',
+                        help='An optimizer. Defaults to Adam, matching dicee.config.Namespace.',
+                        choices=list(OPTIMIZERS))
     parser.add_argument('--embedding_dim', type=int, default=32,
                         help='Number of dimensions for an embedding vector. ')
     parser.add_argument("--num_epochs", type=int, default=10, help='Number of epochs for training. ')
@@ -109,8 +110,8 @@ def get_default_arguments(description=None):
     parser.add_argument("--normalization", type=str, default="None",
                         choices=["LayerNorm", "BatchNorm1d", None],
                         help="Normalization technique")
-    parser.add_argument("--init_param", type=str, default=None, choices=["xavier_normal", None],
-                        help="Initialization technique")
+    parser.add_argument("--init_param", type=str, default="xavier_normal", choices=["xavier_normal", "None"],
+                        help="Embedding initialisation. 'None' keeps PyTorch's N(0, 1) embedding init.")
     parser.add_argument("--gradient_accumulation_steps", type=int, default=0,
                         help="e.g. gradient_accumulation_steps=2 "
                              "implies that gradients are accumulated at every second mini-batch")

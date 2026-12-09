@@ -94,9 +94,10 @@ Dataset classes live in `dicee/dataset_classes/` (`_negative_sampling.py`, `_lab
 | `embedding_dim` | 64 | |
 | `p`, `q` | 0, 1 | Clifford params |
 | `normalization` | `"None"` | `"LayerNorm"` \| `"BatchNorm1d"` \| `"None"` |
+| `init_param` | `"xavier_normal"` | `"None"` keeps PyTorch's N(0, 1) embedding init (much worse MRR on UMLS/KINSHIP) |
 | `num_epochs` | 150 | |
 | `batch_size` | 1024 | |
-| `optim` | `"Adam"` | `"Adam"` \| `"SGD"` \| `"ADOPT"` |
+| `optim` | `"Adam"` | Any key of `OPTIMIZERS` in `dicee/models/base_model.py`: `Adam`, `AdamW`, `NAdam`, `RAdam`, `Adamax`, `Adafactor`, `Adagrad`, `Adadelta`, `RMSprop`, `SGD`, `ASGD`, `Muon`, `Adopt` |
 | `neg_ratio` | 0 | Must be ≥1 for `NegSample`/`FixedNegSample` |
 | `trainer` | `"torchCPUTrainer"` | See trainer table above |
 | `scoring_technique` | `"KvsAll"` | |

@@ -1,6 +1,6 @@
 import inspect
 import logging
-from typing import Any, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 
 import lightning as pl
 import torch
@@ -24,6 +24,27 @@ from dicee.losses.custom_losses import (
 from .adopt import ADOPT
 
 logger = logging.getLogger(__name__)
+
+
+# Optimizers selectable via ``--optim``. Each factory receives (params, lr, weight_decay).
+# torch.optim.LBFGS (needs a closure), SparseAdam (needs sparse gradients) and Rprop
+# (full-batch only) are left out because they do not fit the mini-batch training loop.
+OPTIMIZERS: Dict[str, Callable[..., torch.optim.Optimizer]] = {
+    "Adam": lambda p, lr, wd: torch.optim.Adam(p, lr=lr, weight_decay=wd),
+    "AdamW": lambda p, lr, wd: torch.optim.AdamW(p, lr=lr, weight_decay=wd),
+    "NAdam": lambda p, lr, wd: torch.optim.NAdam(p, lr=lr, betas=(0.9, 0.999), eps=1e-08, weight_decay=wd,
+                                                 momentum_decay=0.004),
+    "RAdam": lambda p, lr, wd: torch.optim.RAdam(p, lr=lr, weight_decay=wd),
+    "Adamax": lambda p, lr, wd: torch.optim.Adamax(p, lr=lr, weight_decay=wd),
+    "Adafactor": lambda p, lr, wd: torch.optim.Adafactor(p, lr=lr, weight_decay=wd),
+    "Adagrad": lambda p, lr, wd: torch.optim.Adagrad(p, lr=lr, eps=1e-10, weight_decay=wd),
+    "Adadelta": lambda p, lr, wd: torch.optim.Adadelta(p, lr=lr, weight_decay=wd),
+    "RMSprop": lambda p, lr, wd: torch.optim.RMSprop(p, lr=lr, weight_decay=wd),
+    "SGD": lambda p, lr, wd: torch.optim.SGD(p, lr=lr, momentum=0, dampening=0, weight_decay=wd, nesterov=False),
+    "ASGD": lambda p, lr, wd: torch.optim.ASGD(p, lr=lr, lambd=0.0001, alpha=0.75, weight_decay=wd),
+    "Muon": lambda p, lr, wd: torch.optim.Muon(p, lr=lr, weight_decay=wd),
+    "Adopt": lambda p, lr, wd: ADOPT(p, lr=lr, weight_decay=wd),
+}
 
 
 class BaseKGELightning(pl.LightningModule):
@@ -208,9 +229,8 @@ class BaseKGELightning(pl.LightningModule):
 
         The optimiser type is taken from ``self.optimizer_name`` which is set
         in :meth:`BaseKGE.init_params_with_sanity_checking` from the
-        ``--optim`` argument.  Supported values: ``'SGD'``, ``'Adam'``,
-        ``'Adopt'``, ``'AdamW'``, ``'NAdam'``, ``'Adagrad'``, ``'ASGD'``,
-        ``'Muon'``.
+        ``--optim`` argument.  Supported values are the keys of
+        :data:`OPTIMIZERS`.
 
         Parameters
         ----------
@@ -222,40 +242,18 @@ class BaseKGELightning(pl.LightningModule):
         -------
         torch.optim.Optimizer
             The configured optimiser instance.
+
+        Raises
+        ------
+        KeyError
+            If ``self.optimizer_name`` is not a key of :data:`OPTIMIZERS`.
         """
         if parameters is None:
             parameters = self.parameters()
-
-        # default params in pytorch.
-        if self.optimizer_name == 'SGD':
-            self.selected_optimizer = torch.optim.SGD(params=parameters, lr=self.learning_rate,
-                                                      momentum=0, dampening=0, weight_decay=self.weight_decay,
-                                                      nesterov=False)
-
-        elif self.optimizer_name == 'Adam':
-            self.selected_optimizer = torch.optim.Adam(parameters, lr=self.learning_rate,
-                                                       weight_decay=self.weight_decay)
-        elif self.optimizer_name == 'Adopt':
-            self.selected_optimizer = ADOPT(parameters, lr=self.learning_rate, weight_decay=self.weight_decay)
-        elif self.optimizer_name == 'AdamW':
-            self.selected_optimizer = torch.optim.AdamW(parameters, lr=self.learning_rate,
-                                                       weight_decay=self.weight_decay)
-        elif self.optimizer_name == 'NAdam':
-            self.selected_optimizer = torch.optim.NAdam(parameters, lr=self.learning_rate, betas=(0.9, 0.999),
-                                                        eps=1e-08, weight_decay=self.weight_decay, momentum_decay=0.004)
-        elif self.optimizer_name == 'Adagrad':
-            self.selected_optimizer = torch.optim.Adagrad(parameters,
-                                                          lr=self.learning_rate, eps=1e-10,
-                                                          weight_decay=self.weight_decay)
-        elif self.optimizer_name == 'ASGD':
-            self.selected_optimizer = torch.optim.ASGD(parameters,
-                                                       lr=self.learning_rate, lambd=0.0001, alpha=0.75,
-                                                       weight_decay=self.weight_decay)
-        elif self.optimizer_name == 'Muon':
-            self.selected_optimizer = torch.optim.Muon(parameters, lr=self.learning_rate,
-                                                       weight_decay=self.weight_decay)
-        else:
-            raise KeyError(f"{self.optimizer_name} is not found!")
+        name = cast(str, self.optimizer_name)
+        if name not in OPTIMIZERS:
+            raise KeyError(f"{name} is not found! Choose one of {sorted(OPTIMIZERS)}")
+        self.selected_optimizer = OPTIMIZERS[name](parameters, self.learning_rate, self.weight_decay)
         logger.info(self.selected_optimizer)
         return self.selected_optimizer
 
@@ -547,7 +545,7 @@ class BaseKGE(BaseKGELightning):
 
         self.optimizer_name = self.args.get('optim',None)
 
-        if self.args.get("init_param") is None:
+        if self.args.get("init_param") in (None, "None"):
             self.param_init = IdentityClass
         elif self.args['init_param'] == 'xavier_normal':
             self.param_init = torch.nn.init.xavier_normal_
