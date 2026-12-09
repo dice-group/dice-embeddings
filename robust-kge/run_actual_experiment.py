@@ -1,4 +1,5 @@
 from pathlib import Path
+import hashlib
 import sys
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -24,6 +25,18 @@ from config import (DBS,
                     OPTIM,
                     EVAL_MODEL_TEST
                     )
+
+def _safe_suffix(suffix, max_len=120):
+    """Bound a filename suffix so the full path stays under the OS limit.
+
+    If the assembled suffix exceeds max_len characters, truncate it and append
+    a short hash of the full suffix so distinct configurations stay unique.
+    """
+    if len(suffix) <= max_len:
+        return suffix
+    digest = hashlib.sha1(suffix.encode()).hexdigest()[:8]
+    return f"{suffix[:max_len]}_{digest}"
+
 
 def create_results_table(results_dict):
     # Structure: results_dict[dataset][model] = mrr_value
@@ -81,7 +94,7 @@ def create_visualization(pivot_df, output_dir, loss_fn=None):
     plt.tight_layout()
     
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    loss_suffix = f"_{loss_fn}" if loss_fn else ""
+    loss_suffix = _safe_suffix(f"_{loss_fn}" if loss_fn else "")
     image_path = output_dir / f"mrr_comparison_heatmap{loss_suffix}_{timestamp}.png"
     plt.savefig(image_path, dpi=300, bbox_inches='tight')
     print(f"Heatmap visualization saved to: {image_path}")
@@ -97,7 +110,7 @@ def save_results_table(df, pivot_df, output_dir, loss_fn=None):
     
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     
-    loss_suffix = f"_{loss_fn}" if loss_fn else ""
+    loss_suffix = _safe_suffix(f"_{loss_fn}" if loss_fn else "")
     
     detailed_path = output_dir / f"detailed_results{loss_suffix}_{timestamp}.csv"
     df.to_csv(detailed_path, index=False)
@@ -143,7 +156,8 @@ if __name__ == "__main__":
     parser.add_argument("--devices", type=str, default=None)
     parser.add_argument("--precision", type=str, default=None)
     parser.add_argument("--random_seed", type=str, default=None)
-    parser.add_argument("--neg_ratio", type=str, default=None)
+    parser.add_argument("--neg_ratio", type=str, default="2",
+        help="Negative sample ratio for NegSample scoring technique (default: 2, matching run.py)")
     parser.add_argument("--num_of_output_channels", type=str, default=None)
     parser.add_argument("--block_size", type=str, default=None)
     args = parser.parse_args()
@@ -163,7 +177,7 @@ if __name__ == "__main__":
         devices = int(devices)
     precision = args.precision if args.precision else None
     random_seed = args.random_seed if args.random_seed else None
-    neg_ratio = args.neg_ratio if args.neg_ratio else None
+    neg_ratio = args.neg_ratio if args.neg_ratio else "2"  # default matches run.py's --neg_ratio default
     num_of_output_channels = args.num_of_output_channels if args.num_of_output_channels else None
     block_size = args.block_size if args.block_size else None
 
