@@ -34,7 +34,7 @@ def _kvsall_loader(batch_size: int = 4) -> torch.utils.data.DataLoader:
     triples = np.array([[h, h % 4, (h + 1) % 10] for h in range(10)])
     dataset = KvsAll(triples, entity_idxs=dict.fromkeys(range(10)), relation_idxs=dict.fromkeys(range(4)),
                      form="EntityPrediction")
-    return torch.utils.data.DataLoader(dataset, batch_size=batch_size, shuffle=True)
+    return torch.utils.data.DataLoader(dataset, batch_size=batch_size, shuffle=True, collate_fn=dataset.collate_fn)
 
 
 def _step(model, optimizer, batch) -> float:

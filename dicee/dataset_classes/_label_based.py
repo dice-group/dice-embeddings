@@ -89,7 +89,7 @@ class KvsAll(WorkerDataset):
         self.train_data: torch.Tensor
         self.train_target: RaggedIndices
         self.label_smoothing_rate = torch.tensor(label_smoothing_rate)
-        self.collate_fn = None
+        self.collate_fn = self._collate
 
         if store is not None:
             raise ValueError("A prebuilt store is not supported")
@@ -115,6 +115,30 @@ class KvsAll(WorkerDataset):
         if self.label_smoothing_rate:
             y_vec = y_vec * (1 - self.label_smoothing_rate) + self.label_smoothing_rate / self.target_dim
         return self.train_data[idx], y_vec
+
+    def __getitems__(self, indices: list[int]) -> tuple[torch.Tensor, torch.Tensor]:
+        """Build a whole batch at once; ``DataLoader`` calls this instead of ``__getitem__``.
+
+        Allocating and stacking one ``|E|``-wide vector per sample dominated
+        KvsAll epochs on large KGs (e.g. ~8 s of a ~13 s WN18RR epoch). This
+        allocates the ``(B, |E|)`` label matrix once and fills it with a single
+        scatter. The result equals stacking ``__getitem__`` over ``indices``.
+        """
+        rows = np.asarray(indices, dtype=np.int64)
+        rows = np.where(rows < 0, rows + len(self), rows)
+        batch_position, targets = self.train_target.flat_rows(rows)
+        y = torch.zeros(len(rows), self.target_dim)
+        y[batch_position, targets] = 1.0
+        if self.label_smoothing_rate:
+            y = y * (1 - self.label_smoothing_rate) + self.label_smoothing_rate / self.target_dim
+        return self.train_data[torch.from_numpy(rows)], y
+
+    @staticmethod
+    def _collate(batch):
+        """Pass through batches from ``__getitems__``; stack lists of single samples."""
+        if isinstance(batch, tuple):
+            return batch
+        return torch.utils.data.default_collate(batch)
 
 
 class AllvsAll(WorkerDataset):
