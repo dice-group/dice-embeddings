@@ -17,16 +17,11 @@ from dicee.losses.custom_losses import (
                                         CombinedAdaptiveLSandAdaptiveLR,
                                         AggregatedLSandLR,
                                         ACLS,
-                                        UNITEI,
                                         AGCELoss,
                                         AULoss,
                                         AELoss,
                                         RoBoSS,
-                                        EwLoss,
-                                        SynMarginLoss,
                                         WaveLoss,
-                                        NSSALoss,
-                                        FocalLoss,
                                         LocalTripleLoss,
                                         LocalTripleWithPriorPathLoss,
                                         LocalTripleWithPriorAndAdaptivePathLoss,
@@ -39,10 +34,6 @@ from dicee.losses.custom_losses import (
                                         RDALoss,
                                         CORESLoss,
                                         PTrustELoss,
-                                        RDARoBossLoss,
-                                        RDAWaveLoss,
-                                        BertKGEContrastiveCCALoss,
-                                        cca
                                         )
 
 class BaseKGELightning(pl.LightningModule):
@@ -82,7 +73,7 @@ class BaseKGELightning(pl.LightningModule):
         else:
             loss_batch = self.loss(yhat_batch, y_batch, current_epoch=self.current_epoch) #, gradient_norm=total_norm)
         if loss_batch.numel() != 1:
-            # Some losses (e.g., FocalLoss) may return per-element values.
+            # Some losses may return per-element values.
             loss_batch = loss_batch.mean()
 
         # --- diagnostics: pred/target stats going into the loss ---
@@ -304,8 +295,6 @@ class BaseKGE(BaseKGELightning):
             self.loss = AggregatedLSandLR()
         if self.args["loss_fn"] == "ACLS":
             self.loss = ACLS()
-        if self.args["loss_fn"] == "UNITEI":
-            self.loss = UNITEI()
         if self.args["loss_fn"] == "AGCELoss":
             self.loss = AGCELoss(
                 agce_a=self.args.get("agce_a", 0.1),
@@ -333,22 +322,12 @@ class BaseKGE(BaseKGELightning):
                 margin=self.args.get("roboss_margin", 1.0),
                 normalize_scores=self.args.get("roboss_normalize_scores", False),
             )
-        if self.args["loss_fn"] == "EwLoss":
-            self.loss = EwLoss()
-        if self.args["loss_fn"] == "SynMarginLoss":
-            self.loss = SynMarginLoss()
         if self.args["loss_fn"] == "WaveLoss":
             self.loss = WaveLoss(
                 wave_a=self.args.get("wave_a", 1.3956112362083373),
                 lambda_param=self.args.get("lambda_param", 1.2064918882043802),
                 eps=self.args.get("wave_eps", 1e-8),
             )
-        if self.args["loss_fn"] == "NSSALoss":
-            self.loss = NSSALoss()
-
-        if self.args["loss_fn"] == "FocalLoss":
-            self.loss = FocalLoss()
-
         if self.args["loss_fn"] == "LocalTripleLoss":
             self.loss = LocalTripleLoss(
                 margin=self.args.get("local_margin", 1.0),
@@ -450,28 +429,6 @@ class BaseKGE(BaseKGELightning):
                 adaptive_type=self.args.get("rda_adaptive_type", "cosine"),
                 warmup_epochs=self.args.get("warmup_epochs", 0),
             )
-        
-        if self.args["loss_fn"] == "RDARoBossLoss":
-            self.loss = RDARoBossLoss(
-                a=self.args.get("rda_roboss_a", 1.5),
-                lambda_r=self.args.get("rda_roboss_lambda", 1.0),
-                beta_start=self.args.get("rda_beta_start", 0.75),
-                beta_end=self.args.get("rda_beta_end", 0.60),
-                total_epochs=self.args.get("num_epochs", None),
-                beta_fixed=self.args.get("rda_beta_fixed", None),
-                eps=self.args.get("rda_eps", 1e-8),
-            )
-
-        if self.args["loss_fn"] == "RDAWaveLoss":
-            self.loss = RDAWaveLoss(
-                a=self.args.get("rda_wave_a", 1.5),
-                lambda_w=self.args.get("rda_wave_lambda", 1.0),
-                beta_start=self.args.get("rda_beta_start", 0.75),
-                beta_end=self.args.get("rda_beta_end", 0.60),
-                total_epochs=self.args.get("num_epochs", None),
-                beta_fixed=self.args.get("rda_beta_fixed", None),
-                eps=self.args.get("rda_eps", 1e-8),
-            )
 
         if self.args["loss_fn"] == "CORESLoss":
             self.loss = CORESLoss(
@@ -481,26 +438,6 @@ class BaseKGE(BaseKGELightning):
 
         if self.args["loss_fn"] == "PTrustELoss":
             self.loss = PTrustELoss()
-
-        if self.args["loss_fn"] == "BertKGEContrastiveCCA":
-            self.loss = BertKGEContrastiveCCALoss(
-                nbert_repr_path=self.args.get("nbert_repr_path"),
-                num_entities=self.num_entities,
-                num_relations=self.num_relations,
-                embedding_dim=self.embedding_dim,
-                projection_dim=self.args.get("cca_projection_dim", 128),
-                temperature=self.args.get("cca_temperature", 0.1),
-                lambda_cca=self.args.get("lambda_cca", 0.1),
-                positive_threshold=self.args.get("cca_positive_threshold", 0.5),
-            )
-        
-        if self.args["loss_fn"] == "cca":
-            self.loss = cca(
-                temp=self.args.get("cca_temperature", 0.1),
-                use_confidence=self.args.get("cca_use_confidence", True),
-                warmup_epochs=self.args.get("cca_warmup_epochs", 5),
-            )
-
 
         if self.byte_pair_encoding and self.args['model'] != "BytE":
             self.token_embeddings = torch.nn.Embedding(self.num_tokens, self.embedding_dim)
