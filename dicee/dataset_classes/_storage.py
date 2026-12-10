@@ -107,6 +107,20 @@ class RaggedIndices:
     def max_length(self):
         return int(np.diff(self.offsets.numpy()).max(initial=0))
 
+    def flat_rows(self, rows: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return ``(batch_position, value)`` pairs for every entry of ``rows``.
+
+        Vectorised equivalent of concatenating ``self[row]`` for each row,
+        used to scatter a whole batch of targets in one operation.
+        """
+        offsets = self.offsets.numpy()
+        starts = offsets[rows]
+        lengths = offsets[rows + 1] - starts
+        batch_position = np.repeat(np.arange(len(rows)), lengths)
+        row_start_in_flat = np.cumsum(lengths) - lengths
+        flat = np.repeat(starts - row_start_in_flat, lengths) + np.arange(int(lengths.sum()))
+        return torch.from_numpy(batch_position), self.values[torch.from_numpy(flat)]
+
     def padded_rows(self, rows, padding):
         """Materialize padding only for the current batch, never the full KG."""
         offsets = self.offsets.numpy()
