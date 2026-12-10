@@ -190,7 +190,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">train_data</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">train_target</span><span class="p">:</span> <span class="n">RaggedIndices</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">label_smoothing_rate</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">collate_fn</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">collate_fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collate</span>
 
         <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"A prebuilt store is not supported"</span><span class="p">)</span>
@@ -221,7 +221,34 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span><span class="p">:</span>
             <span class="n">y_vec</span> <span class="o">=</span> <span class="n">y_vec</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_dim</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_data</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">y_vec</span></div>
-</div>
+
+
+<div class="viewcode-block" id="KvsAll.__getitems__">
+<a class="viewcode-back" href="../../../autoapi/dicee/dataset_classes/index.html#dicee.dataset_classes.KvsAll.__getitems__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__getitems__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">indices</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Build a whole batch at once; ``DataLoader`` calls this instead of ``__getitem__``.</span>
+
+<span class="sd">        Allocating and stacking one ``|E|``-wide vector per sample dominated</span>
+<span class="sd">        KvsAll epochs on large KGs (e.g. ~8 s of a ~13 s WN18RR epoch). This</span>
+<span class="sd">        allocates the ``(B, |E|)`` label matrix once and fills it with a single</span>
+<span class="sd">        scatter. The result equals stacking ``__getitem__`` over ``indices``.</span>
+<span class="sd">        """</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">rows</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">rows</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="n">rows</span><span class="p">)</span>
+        <span class="n">batch_position</span><span class="p">,</span> <span class="n">targets</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_target</span><span class="o">.</span><span class="n">flat_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_dim</span><span class="p">)</span>
+        <span class="n">y</span><span class="p">[</span><span class="n">batch_position</span><span class="p">,</span> <span class="n">targets</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span><span class="p">:</span>
+            <span class="n">y</span> <span class="o">=</span> <span class="n">y</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing_rate</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_dim</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_data</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">from_numpy</span><span class="p">(</span><span class="n">rows</span><span class="p">)],</span> <span class="n">y</span></div>
+
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_collate</span><span class="p">(</span><span class="n">batch</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Pass through batches from ``__getitems__``; stack lists of single samples."""</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">batch</span>
+        <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">default_collate</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span></div>
 
 
 

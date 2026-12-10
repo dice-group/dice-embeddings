@@ -352,14 +352,23 @@ Package Contents
 
 
    .. py:attribute:: collate_fn
-      :value: None
-
 
 
    .. py:method:: __len__()
 
 
    .. py:method:: __getitem__(idx)
+
+
+   .. py:method:: __getitems__(indices: list[int]) -> tuple[torch.Tensor, torch.Tensor]
+
+      Build a whole batch at once; ``DataLoader`` calls this instead of ``__getitem__``.
+
+      Allocating and stacking one ``|E|``-wide vector per sample dominated
+      KvsAll epochs on large KGs (e.g. ~8 s of a ~13 s WN18RR epoch). This
+      allocates the ``(B, |E|)`` label matrix once and fills it with a single
+      scatter. The result equals stacking ``__getitem__`` over ``indices``.
+
 
 
 .. py:class:: KvsSampleDataset(train_set_idx: numpy.ndarray, entity_idxs, relation_idxs, form, store=None, neg_ratio=None, label_smoothing_rate: float = 0.0)
