@@ -1,5 +1,6 @@
+import dataclasses
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 import numpy as np
 import torch
@@ -556,14 +557,15 @@ class CoKE(BaseKGE):
     The model creates a sequence [head_emb, relation_emb, mask_emb], adds positional embeddings,
     and processes it through transformer layers to predict the tail entity.
     """
-    def __init__(self, args, config: CoKEConfig = CoKEConfig()):
+    def __init__(self, args, config: Optional[CoKEConfig] = None):
         super().__init__(args)
         self.name = 'CoKE'
 
-        # Configure model dimensions
+        # Configure model dimensions on a private copy so the caller's (or a shared default) config is never mutated.
+        config = dataclasses.replace(config) if config is not None else CoKEConfig()
+        config.vocab_size = self.num_entities + self.num_relations
+        config.n_embd = self.embedding_dim
         self.config = config
-        self.config.vocab_size = self.num_entities + self.num_relations
-        self.config.n_embd = self.embedding_dim
 
         # Positional and mask embeddings
         self.pos_emb = torch.nn.Embedding(config.block_size, self.embedding_dim)

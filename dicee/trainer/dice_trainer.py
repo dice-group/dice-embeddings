@@ -64,8 +64,8 @@ def _cuda_is_usable() -> bool:
         if torch.cuda.device_count() > 0:
             torch.cuda.get_device_name(0)
             return True
-    except Exception:
-        pass
+    except Exception as exc:  # a corrupted CUDA runtime can raise arbitrary errors here
+        logger.debug(f'CUDA is visible but unusable: {exc}')
     return False
 
 
