@@ -43,7 +43,10 @@ OPTIMIZERS: Dict[str, Callable[..., torch.optim.Optimizer]] = {
     "SGD": lambda p, lr, wd: torch.optim.SGD(p, lr=lr, momentum=0, dampening=0, weight_decay=wd, nesterov=False),
     "ASGD": lambda p, lr, wd: torch.optim.ASGD(p, lr=lr, lambd=0.0001, alpha=0.75, weight_decay=wd),
     "Muon": lambda p, lr, wd: torch.optim.Muon(p, lr=lr, weight_decay=wd),
-    "Adopt": lambda p, lr, wd: ADOPT(p, lr=lr, weight_decay=wd),
+    # ADOPT divides by max(sqrt(v), eps) rather than adding eps. Its reference default of 1e-6 exceeds
+    # every gradient entry of a KvsAll loss averaged over |E| labels (~1e-10 at xavier init), which
+    # shrinks updates ~10^4x and leaves the model at loss ln 2.
+    "Adopt": lambda p, lr, wd: ADOPT(p, lr=lr, eps=1e-10, weight_decay=wd),
 }
 
 
