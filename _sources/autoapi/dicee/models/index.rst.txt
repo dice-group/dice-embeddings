@@ -2149,7 +2149,7 @@ Package Contents
 
 
 
-.. py:class:: CoKE(args, config: Optional[CoKEConfig] = None)
+.. py:class:: CoKE(args, config: CoKEConfig = CoKEConfig())
 
    Bases: :py:obj:`dicee.models.base_model.BaseKGE`
 
