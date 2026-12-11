@@ -72,6 +72,26 @@ def test_adopt_resumes_from_state_with_tensor_step():
     assert opt_b.state[b]["step"] == 4
 
 
+def test_optim_adopt_moves_parameters_with_kge_scale_gradients():
+    """``--optim Adopt`` must not freeze when every gradient entry is far below 1e-6.
+
+    A KvsAll BCE loss averaged over |E| labels gives gradients around 1e-10 at xavier init.
+    With ADOPT's reference eps of 1e-6 the normalised gradient collapses to ~1e-4 and the
+    model never leaves loss ln 2.
+    """
+    from dicee.models.base_model import OPTIMIZERS
+
+    lr = 0.01
+    param = torch.nn.Parameter(torch.zeros(8))
+    opt = OPTIMIZERS["Adopt"]([param], lr, 0.0)
+    for _ in range(11):  # step 0 only initialises the second moment
+        param.grad = torch.full((8,), 1e-10)
+        opt.step()
+    # 10 real steps with a unit normalised gradient: |m| ramps to 1 - 0.9**10 ≈ 0.65, so the
+    # total displacement is lr * sum_k (1 - 0.9**k) ≈ 0.041.
+    assert torch.allclose(param.detach(), torch.full((8,), -0.0413), atol=1e-3)
+
+
 def test_adopt_rejects_invalid_hyperparameters():
     p = [torch.nn.Parameter(torch.zeros(1))]
     with pytest.raises(ValueError):
