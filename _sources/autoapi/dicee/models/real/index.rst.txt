@@ -532,7 +532,7 @@ Module Contents
 
 
 
-.. py:class:: CoKE(args, config: CoKEConfig = CoKEConfig())
+.. py:class:: CoKE(args, config: Optional[CoKEConfig] = None)
 
    Bases: :py:obj:`dicee.models.base_model.BaseKGE`
 
