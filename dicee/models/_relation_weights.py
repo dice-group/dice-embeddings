@@ -15,7 +15,12 @@ normalization; its diagonal is the share of self-links among a relation's triple
 Every function takes the direct observed triples ``[E, 3]`` (CPU, int64) with relation ids below ``num_relations``.
 Technical inverses ``(t, r + R, h)`` are added inside, so relation ids of the results run over ``2R``. No truth,
 label or rule enters. Training and inference both build their weights here.
+
+The memory of every function grows with the number of triples and with ``R^2``, never with entities times relations.
 """
+import math
+from typing import Sequence
+
 import torch
 
 INCIDENCE_PAIRS = ((0, 0), (1, 1), (0, 1), (1, 0))
@@ -28,18 +33,49 @@ SELF_EDGE_TYPE = 6
 """Relation-graph edge type of the self-link channel (``ultra_pair_channels='self'``)."""
 
 
-def _with_inverses(direct: torch.Tensor, num_entities: int, num_relations: int) -> torch.Tensor:
-    """Unique direct triples followed by their technical inverses, after the input checks."""
-    if min(num_entities, num_relations) < 1 or num_entities ** 2 > torch.iinfo(torch.int64).max:
+def unique_rows(rows: torch.Tensor, sizes: Sequence[int]) -> torch.Tensor:
+    """The unique rows of an integer table in lexicographic order, equal to ``rows.unique(dim=0)``.
+
+    One int64 key per row keeps the order of the rows, and a sort of keys is many times faster than a sort of rows.
+    Rows without an exact key (another dtype than int64, a value outside its bound, or a product of the bounds beyond
+    int64) take the sort of rows.
+
+    Args:
+        rows: An integer table ``[E, C]``.
+        sizes: The exclusive upper bound of each column; the values start at 0.
+
+    Returns:
+        The unique rows ``[U, C]``. Rows that are unique and in order already come back as they are, without a copy.
+    """
+    if rows.ndim != 2 or rows.shape[1] != len(sizes):
+        raise ValueError('Require a table with one size per column')
+    if len(rows) < 2:
+        return rows
+    if rows.dtype != torch.long or math.prod(sizes) > torch.iinfo(torch.int64).max or rows.min() < 0 \
+            or any(rows[:, column].max() >= size for column, size in enumerate(sizes)):
+        return rows.unique(dim=0)
+    key = rows[:, 0].clone()
+    for column, size in enumerate(sizes[1:], 1):
+        key.mul_(size).add_(rows[:, column])
+    if bool((key[1:] > key[:-1]).all()):
+        return rows
+    key = torch.unique(key)
+    columns = []
+    for size in reversed(sizes[1:]):
+        columns.append(key % size)
+        key = key.div_(size, rounding_mode='floor')
+    return torch.stack((key, *reversed(columns)), dim=1)
+
+
+def _checked(direct: torch.Tensor, num_entities: int, num_relations: int) -> torch.Tensor:
+    """The unique direct triples, after the input checks."""
+    if min(num_entities, num_relations) < 1 or num_entities * max(num_entities, 2 * num_relations) > torch.iinfo(torch.int64).max:
         raise ValueError('Require positive graph sizes with safe exact int64 products')
     if direct.device.type != 'cpu' or direct.dtype != torch.long or direct.ndim != 2 or direct.shape[1] != 3:
         raise ValueError('Require a CPU int64 tensor of direct triples with shape [E, 3]')
     if direct.numel() and (direct.min() < 0 or direct[:, (0, 2)].max() >= num_entities or direct[:, 1].max() >= num_relations):
         raise ValueError('Direct triples must use entity and relation ids within bounds')
-    unique = direct.unique(dim=0)
-    inverse = unique[:, [2, 1, 0]].clone()
-    inverse[:, 1] += num_relations
-    return torch.cat((unique, inverse))
+    return unique_rows(direct, (num_entities, num_relations, num_entities))
 
 
 def incidence_counts(direct: torch.Tensor, num_entities: int, num_relations: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -56,13 +92,23 @@ def incidence_counts(direct: torch.Tensor, num_entities: int, num_relations: int
         ``counts`` int64 ``[4, 2R, 2R]`` (``counts[k, a, b]``: entities in role ``INCIDENCE_PAIRS[k][0]`` of relation
         ``a`` and role ``INCIDENCE_PAIRS[k][1]`` of relation ``b``) and ``degrees`` int64 ``[2, 2R]`` (entities per role).
     """
-    triples = _with_inverses(direct, num_entities, num_relations)
-    incidence = torch.zeros((2, num_entities, 2 * num_relations), dtype=torch.float64)
-    for side, column in enumerate((0, 2)):
-        incidence[side, triples[:, column], triples[:, 1]] = 1
-    # Float64 products of 0/1 matrices are exact: every partial sum is an integer of at most num_entities < 2^53.
-    counts = torch.stack([incidence[a].T @ incidence[b] for a, b in INCIDENCE_PAIRS]).long()
-    return counts, incidence.sum(1).long()
+    direct = _checked(direct, num_entities, num_relations)
+    relations = 2 * num_relations
+    # An entity is the head of a relation when it is the tail of the technical inverse. So the heads of all 2R
+    # relations give every count: the tail role of relation r is the head role of relation r + R (modulo 2R).
+    key = torch.unique(torch.cat((direct[:, 0] * relations + direct[:, 1],
+                                  direct[:, 2] * relations + direct[:, 1] + num_relations)))
+    # The keys are unique and in order, so the matrix is coalesced. torch.stack gives the index its own memory: the
+    # sparse product of torch reads the transposed view of a table as if it were contiguous.
+    heads = torch.stack((key // relations, key % relations))
+    incidence = torch.sparse_coo_tensor(heads, torch.ones(len(key), dtype=torch.float64), (num_entities, relations),
+                                        is_coalesced=True)
+    # Float64 sums of unit entries are exact: every count is an integer of at most num_entities < 2^53.
+    shared = torch.sparse.mm(incidence.T, incidence).to_dense().long()
+    degree = torch.bincount(heads[1], minlength=relations)
+    as_tail = (torch.arange(relations) + num_relations) % relations
+    counts = torch.stack((shared, shared[as_tail][:, as_tail], shared[:, as_tail], shared[as_tail]))   # hh, tt, ht, th
+    return counts, torch.stack((degree, degree[as_tail]))
 
 
 def relation_count_weights(direct: torch.Tensor, num_entities: int, num_relations: int) -> torch.Tensor:
@@ -102,11 +148,21 @@ def pair_counts(direct: torch.Tensor, num_entities: int, num_relations: int, sel
         ``counts`` int64 ``[2, 2R, 2R]`` (0: pairs ``(h, t)`` under both relations; 1: ``(h, t)`` under the first and
         ``(t, h)`` under the second) and ``degree`` int64 ``[2R]`` (triples per relation).
     """
-    triples = _with_inverses(direct, num_entities, num_relations)
+    direct = _checked(direct, num_entities, num_relations)
     relations = 2 * num_relations
-    degree = torch.bincount(triples[:, 1], minlength=relations)
+    degree = torch.bincount(direct[:, 1], minlength=num_relations).repeat(2)
+    loop = direct[:, 0] == direct[:, 2]
     if not self_links:
-        triples = triples[triples[:, 0] != triples[:, 2]]
+        direct, loop = direct[~loop], loop[~loop]
+    # An entity pair with one fact matches only that fact (same orientation) and its technical inverse (reverse
+    # orientation). Both matches are removed below, so only the pairs with more facts enter the products. A self-link
+    # and its technical inverse are two facts of one pair.
+    pair = torch.minimum(direct[:, 0], direct[:, 2]) * num_entities + torch.maximum(direct[:, 0], direct[:, 2])
+    _, ids, facts = torch.unique(pair, return_inverse=True, return_counts=True)
+    direct = direct[(facts[ids] > 1) | loop]
+    inverse = direct[:, [2, 1, 0]]
+    inverse[:, 1] += num_relations
+    triples = torch.cat((direct, inverse))
     if not len(triples):
         return torch.zeros((2, relations, relations), dtype=torch.long), degree
     # Float64 sparse sums of unit entries are exact below 2^53.
@@ -135,13 +191,14 @@ def self_link_counts(direct: torch.Tensor, num_entities: int, num_relations: int
         Int64 ``[2R, 2R]``. The diagonal holds the self-links of each relation; a relation and its technical inverse have
         the same self-links.
     """
-    triples = _with_inverses(direct, num_entities, num_relations)
+    direct = _checked(direct, num_entities, num_relations)
     relations = 2 * num_relations
-    loops = triples[triples[:, 0] == triples[:, 2]]
+    loops = direct[direct[:, 0] == direct[:, 2], :2]
     if not len(loops):
         return torch.zeros((relations, relations), dtype=torch.long)
+    loops = torch.cat((loops, loops + torch.tensor((0, num_relations))))   # a self-link is its own technical inverse
     # Float64 sparse sums of unit entries are exact below 2^53 (the triples are unique, so every entry is 1).
-    incidence = torch.sparse_coo_tensor(loops[:, :2].T, torch.ones(len(loops), dtype=torch.float64), (num_entities, relations)).coalesce()
+    incidence = torch.sparse_coo_tensor(loops.T, torch.ones(len(loops), dtype=torch.float64), (num_entities, relations)).coalesce()
     counts: torch.Tensor = torch.sparse.mm(incidence.T, incidence).to_dense().long()
     return counts
 

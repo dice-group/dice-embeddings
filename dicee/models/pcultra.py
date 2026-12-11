@@ -30,7 +30,7 @@ from torch import nn
 
 from ._fused_message import fused_norm_relu
 from ._inference import inference_only
-from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES
+from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES, unique_rows
 from .ultra import ULTRA, RelationalConv, RelationGraph, RelNBFNet, build_relation_graph
 
 EDGE_TYPES = len(INCIDENCE_PAIRS) + len(PAIR_EDGE_TYPES)
@@ -68,7 +68,7 @@ def count_weights(direct: torch.Tensor, num_entities: int, num_relations: int, e
     triples = _with_inverses(direct, num_relations)
     incidence = []
     for column in (0, 2):
-        pairs = torch.stack((triples[:, column], triples[:, 1])).unique(dim=1)
+        pairs = unique_rows(torch.stack((triples[:, column], triples[:, 1]), 1), (num_entities, nodes)).T
         ones = torch.ones(pairs.shape[1], dtype=torch.float64)
         incidence.append(torch.sparse_coo_tensor(pairs, ones, (num_entities, nodes)).coalesce())
     degrees = [torch.bincount(matrix.indices()[1], minlength=nodes) for matrix in incidence]

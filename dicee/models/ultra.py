@@ -36,7 +36,7 @@ from torch import nn
 
 from ._fused_message import fused_distmult_sum, fused_norm_relu
 from ._inference import cached_relation_batch, candidate_features, candidate_slice, compiled_conv_update, conditioned_score, host_ids, inference_only, to_device
-from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES, SELF_EDGE_TYPE, pair_channel_weights, relation_count_weights
+from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES, SELF_EDGE_TYPE, pair_channel_weights, relation_count_weights, unique_rows
 from .graph_model import GraphKGE
 
 UPSTREAM_COMMIT = "427966ad8ed60420eef034063d44f3153addff90"
@@ -161,7 +161,7 @@ def build_relation_graph(edge_index, edge_type, num_entities, num_relations):
     """Binary support of the hh, tt, ht, th incidence products, in upstream order."""
     incidences = []
     for endpoints in edge_index:
-        pairs = torch.stack((endpoints, edge_type)).unique(dim=1)
+        pairs = unique_rows(torch.stack((endpoints, edge_type), 1), (num_entities, num_relations)).T
         incidences.append(torch.sparse_coo_tensor(
             pairs, torch.ones(pairs.shape[1], device=pairs.device), (num_entities, num_relations)
         ).coalesce())

@@ -36,6 +36,7 @@ from torch import nn
 
 from ._fused_message import tensor_version
 from ._inference import float32_precision_token, to_device
+from ._relation_weights import unique_rows
 from .base_model import BaseKGE
 
 
@@ -130,7 +131,7 @@ class GraphKGE(BaseKGE):
             ``(graph_triples, relation_id_map, num_direct)``: the sorted unique internal facts with technical inverses
             ``[E, 3]``, the internal id of every external relation ``[num_relations]``, and the number of direct relations.
         """
-        triples = torch.as_tensor(triples, dtype=torch.long, device=device).clone()
+        triples = torch.as_tensor(triples, dtype=torch.long, device=device)   # read only: the copy follows below
         if triples.ndim != 2 or triples.shape[1] != 3 or not len(triples):
             raise ValueError(f'{cls.name} requires a nonempty [N, 3] training graph')
         if num_entities < 1 or num_relations < 1:
@@ -150,9 +151,9 @@ class GraphKGE(BaseKGE):
                 mapping[pairs[external]] = internal + num_direct
         converted = triples.clone()
         converted[:, 1] = mapping[converted[:, 1]]
-        inverse = converted[:, [2, 1, 0]].clone()
+        inverse = converted[:, [2, 1, 0]]   # an index list gives a copy
         inverse[:, 1] = (inverse[:, 1] + num_direct) % (2 * num_direct)
-        return torch.cat((converted, inverse)).unique(dim=0), mapping, num_direct
+        return unique_rows(torch.cat((converted, inverse)), (num_entities, 2 * num_direct, num_entities)), mapping, num_direct
 
     def set_graph(self, triples, num_entities=None, num_relations=None, inverse_relations=None):
         """Attach training facts; inverse_relations maps direct DICE IDs to inverse IDs.

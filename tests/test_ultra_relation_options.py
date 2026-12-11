@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from dicee.config import Namespace
-from dicee.models._relation_weights import incidence_counts, pair_channel_weights, pair_counts, relation_count_weights
+from dicee.models._relation_weights import INCIDENCE_PAIRS, incidence_counts, pair_channel_weights, pair_counts, relation_count_weights, self_link_counts, unique_rows
 from dicee.models.ultra import ULTRA, build_relation_graph
 from dicee.scripts.run import get_default_arguments
 from dicee.synthetic_kg.determinism import THREADS, torch_threads
@@ -110,6 +110,67 @@ def test_pair_counts_by_hand():
     weights = pair_channel_weights(DIRECT, 3, 2)
     one = torch.tensor(1.0, dtype=torch.float64)
     assert weights[0, 0, 1] == one / torch.tensor(3.0, dtype=torch.float64).sqrt() and weights[1, 0, 2] == 0
+
+
+def test_unique_rows_equal_the_sort_of_rows():
+    generator = torch.Generator().manual_seed(0)
+    for sizes, rows in (((7, 3, 7), 200), ((1000, 5), 4000), ((4,), 30), ((50, 2, 50), 1), ((9, 9), 0)):
+        table = torch.stack([torch.randint(size, (rows,), generator=generator) for size in sizes], 1)
+        found = unique_rows(table, sizes)
+        assert torch.equal(found, table.unique(dim=0)) and found.dtype == torch.long
+        assert unique_rows(found, sizes) is found                 # unique rows in order need no sort and no copy
+    table = torch.tensor([[3, 1], [0, 2], [3, 1], [0, 9]])
+    for sizes in ((4, 3), (2 ** 40, 2 ** 40)):                    # a value beyond its bound, a key beyond int64
+        assert torch.equal(unique_rows(table, sizes), table.unique(dim=0))
+    assert torch.equal(unique_rows(table - 2, (4, 10)), (table - 2).unique(dim=0))
+    assert torch.equal(unique_rows(table.int(), (4, 10)), table.int().unique(dim=0))
+    with pytest.raises(ValueError, match='one size per column'):
+        unique_rows(table, (4, 10, 2))
+
+
+def _dense_counts(direct: torch.Tensor, entities: int, relations: int, self_links: bool):
+    """The counts by their definition, from dense tables of entities times relations and of entity pairs."""
+    unique = direct.unique(dim=0)
+    inverse = unique[:, [2, 1, 0]].clone()
+    inverse[:, 1] += relations
+    triples = torch.cat((unique, inverse))
+    incidence = torch.zeros((2, entities, 2 * relations), dtype=torch.long)
+    for side, column in enumerate((0, 2)):
+        incidence[side, triples[:, column], triples[:, 1]] = 1
+    loops = triples[triples[:, 0] == triples[:, 2]]
+    carried = torch.zeros((entities, 2 * relations), dtype=torch.long)
+    carried[loops[:, 0], loops[:, 1]] = 1
+    degree = torch.bincount(triples[:, 1], minlength=2 * relations)
+    if not self_links:
+        triples = triples[triples[:, 0] != triples[:, 2]]
+    facts = torch.zeros((2 * relations, entities, entities), dtype=torch.long)
+    facts[triples[:, 1], triples[:, 0], triples[:, 2]] = 1
+    pairs = torch.stack((facts.flatten(1) @ facts.flatten(1).T, facts.flatten(1) @ facts.transpose(1, 2).flatten(1).T))
+    relation = torch.arange(2 * relations)
+    pairs[0, relation, relation] = 0
+    pairs[1, relation, (relation + relations) % (2 * relations)] = 0
+    return (torch.stack([incidence[a].T @ incidence[b] for a, b in INCIDENCE_PAIRS]), incidence.sum(1), pairs, degree,
+            carried.T @ carried)
+
+
+def test_counts_equal_their_dense_definition():
+    """The functions never build a table of entities times relations, and their counts are those of such tables."""
+    generator = torch.Generator().manual_seed(1)
+    for entities, relations, facts in ((6, 2, 25), (30, 5, 400), (120, 9, 900), (3, 4, 40), (40, 1, 60)):
+        draw = [torch.randint(size, (facts,), generator=generator) for size in (entities, relations, entities)]
+        direct = torch.stack(draw, 1)
+        # Facts in both directions under two relations, self-links, repeated rows, and no order.
+        direct = torch.cat((direct, direct[: facts // 3, [2, 1, 0]], direct[: facts // 5, [0, 1, 0]], direct[: facts // 4]))
+        direct[: facts // 6, 1] = (direct[: facts // 6, 1] + 1) % relations
+        direct = direct[torch.randperm(len(direct), generator=generator)]
+        for self_links in (True, False):
+            counts, degrees, pairs, degree, carried = _dense_counts(direct, entities, relations, self_links)
+            found = incidence_counts(direct, entities, relations)
+            assert torch.equal(found[0], counts) and torch.equal(found[1], degrees)
+            found = pair_counts(direct, entities, relations, self_links=self_links)
+            assert torch.equal(found[0], pairs) and torch.equal(found[1], degree)
+            assert torch.equal(self_link_counts(direct, entities, relations), carried)
+        assert int(pairs.sum()) > 0 or relations == 1
 
 
 def test_weighted_relation_graph_layout():
