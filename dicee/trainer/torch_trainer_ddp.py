@@ -170,7 +170,7 @@ class NodeTrainer:
                 if dist.is_initialized():
                     dist.destroy_process_group()
 
-                raise RuntimeError("DDP broadcast failed — stopping training")
+                raise RuntimeError("DDP broadcast failed — stopping training") from e
 
             new_batch_size = int(batch_size_tensor.item())
 

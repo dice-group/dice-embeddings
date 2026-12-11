@@ -803,6 +803,21 @@ class BaseInteractiveTrainKGE:
             loss = self.model.loss(outputs, labels)
         logger.info(f"Eval Mode:Loss:{loss.item():.4f}\t Outputs:{outputs[0, idx_tails].flatten().detach()}")
 
+    def _avg_batch_loss(self, dataloader: DataLoader) -> float:
+        """Average the model's loss over all batches of a dataloader without tracking gradients.
+
+        Args:
+            dataloader: Yields ``(x, y)`` batches accepted by ``self.model`` and ``self.model.loss``.
+
+        Returns:
+            The mean of the per-batch losses.
+        """
+        total = 0.0
+        with torch.no_grad():
+            for x, y in dataloader:
+                total += self.model.loss(self.model(x), y).item()
+        return total / len(dataloader)
+
     def train(self, kg, lr=.1, epoch=10, batch_size=32, neg_sample_ratio=10, num_workers=1) -> None:
         """ Retrained a pretrain model on an input KG via negative sampling."""
         # (1) Create Negative Sampling Setting for training
@@ -822,17 +837,14 @@ class BaseInteractiveTrainKGE:
         # Average loss per triple is stored. This will be used  to indicate whether we learned something.
         logger.info('First Eval..')
         self.set_model_eval_mode()
-        first_avg_loss_per_triple = 0
-        for x, y in train_dataloader:
-            pred = self.model(x)
-            first_avg_loss_per_triple += self.model.loss(pred, y)
-        first_avg_loss_per_triple /= num_data_point
-        logger.info(first_avg_loss_per_triple)
+        num_batches = len(train_dataloader)
+        first_avg_loss_per_triple = self._avg_batch_loss(train_dataloader)
+        logger.info(f'Avg. loss per batch before training: {first_avg_loss_per_triple:.3f}')
         # (3) Prepare Model for Training
         self.set_model_train_mode()
         optimizer = optim.Adam(self.model.parameters(), lr=lr)
         logger.info('Training Starts...')
-        for epoch in range(epoch):  # loop over the dataset multiple times
+        for epoch_idx in range(epoch):  # loop over the dataset multiple times
             epoch_loss = 0
             for x, y in train_dataloader:
                 # zero the parameter gradients
@@ -843,16 +855,12 @@ class BaseInteractiveTrainKGE:
                 epoch_loss += loss.item()
                 loss.backward()
                 optimizer.step()
-            logger.info(f'Epoch={epoch}\t Avg. Loss per epoch: {epoch_loss / num_data_point:.3f}')
+            logger.info(f'Epoch={epoch_idx}\t Avg. loss per batch: {epoch_loss / num_batches:.3f}')
         # (5) Prepare For Saving
         self.set_model_eval_mode()
         logger.info('Eval starts...')
         # (6) Eval model on training data to check how much an Improvement
-        last_avg_loss_per_triple = 0
-        for x, y in train_dataloader:
-            pred = self.model(x)
-            last_avg_loss_per_triple += self.model.loss(pred, y)
-        last_avg_loss_per_triple /= len(train_set)
+        last_avg_loss_per_triple = self._avg_batch_loss(train_dataloader)
         logger.info(f'On average Improvement: {first_avg_loss_per_triple - last_avg_loss_per_triple:.3f}')
 
     def train_literals(
@@ -891,10 +899,10 @@ class BaseInteractiveTrainKGE:
         torch.cuda.manual_seed_all(random_seed)
 
         # Set the device for training
-        try:
-            device = torch.device(device)
-        except Exception:
+        if device is None:
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        else:
+            device = torch.device(device)
 
         # Prepare the dataset and DataLoader
         literal_dataset = LiteralDataset(

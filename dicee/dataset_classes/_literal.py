@@ -185,8 +185,8 @@ class LiteralDataset(Dataset):
         if loader_backend == "rdflib":
             try:
                 g = rdflib.Graph().parse(file_path)
-            except Exception as e:
-                raise ValueError(f"Failed to parse RDF file: {e}")
+            except Exception as e:  # rdflib raises many parser-specific exception types
+                raise ValueError(f"Failed to parse RDF file: {e}") from e
 
             triples = []
             for s, p, o in g:
@@ -201,12 +201,17 @@ class LiteralDataset(Dataset):
             last_exception = None
             for sep in ["\t", ","]:
                 try:
-                    df = pd.read_csv(
+                    candidate = pd.read_csv(
                         file_path, sep=sep, header=None, index_col=False
                     )
-                    break
-                except Exception as e:
+                except (pd.errors.ParserError, UnicodeDecodeError, ValueError) as e:
                     last_exception = e
+                    continue
+                # A comma-separated file parses without error under sep="\t" but yields one column.
+                if candidate.shape[1] == 3:
+                    df = candidate
+                    break
+                last_exception = ValueError(f"sep={sep!r} produced {candidate.shape[1]} columns, expected 3")
         else:
             raise ValueError(
                 f"Unsupported loader backend: {loader_backend}. "
