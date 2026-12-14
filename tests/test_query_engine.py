@@ -621,6 +621,19 @@ def test_observed_ties_follow_the_backbone_only_when_asked():
     assert 'observed_tie_break' not in adapter.configuration
 
 
+def test_changing_observed_ties_updates_a_cached_beam():
+    raw = np.zeros((4, 2, 4))
+    raw[0, 0, 2] = raw[1, 1, 1] = raw[2, 1, 3] = 4.
+    context = QueryContext([(0, 0, 1), (0, 0, 2)], 4, 2)
+    adapter = QueryScoreAdapter('global', observed_mix=1.)
+    engine = QueryAnswerer(TableModel(raw).eval(), context=context, adapter=adapter)
+    query = (0, (0, 1))
+    # The first hop picks entity 1 by ID or entity 2 by model score.
+    assert engine.predict(query, beam_size=1).argmax().item() == 1
+    adapter.observed_tie_break = True
+    assert engine.predict(query, beam_size=1).argmax().item() == 3
+
+
 def test_softmax_calibration_variants_and_known_tail_masking():
     raw = torch.tensor([[0., 30., 30.5, 2., 1.], [1., 2., 3., 4., 5.]], dtype=torch.float64)
     observed, base = QueryContext([(0, 0, 0), (0, 0, 3), (0, 0, 4)], 5, 1).features([(0, 0), (1, 0)], device='cpu')

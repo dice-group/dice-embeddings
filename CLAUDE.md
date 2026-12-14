@@ -47,6 +47,7 @@ class MyModel(BaseKGE):
 | `dicee/models/clifford.py` | Keci, CKeci, DeCaL, KeciTransformer |
 | `dicee/models/function_space.py` | FMult, GFMult, FMult2, LFMult1, LFMult |
 | `dicee/models/dualE.py` | DualE |
+| `dicee/models/pcultra.py` | PCUltra (ULTRA with count weighting and pair channels; sparse relation graph and inference) |
 | `dicee/models/pykeen_models.py` | PykeenKGE (wraps any PyKEEN model) |
 | `dicee/models/transformers.py` | BytE (**not** exported from `models/__init__.py`; import directly) |
 
@@ -132,6 +133,13 @@ Experiments/<timestamp>/            # storage_path or path_to_store_single_run
 ├── model.pt
 └── eval_report.json                # MRR, MR, HITS@k per split
 ```
+
+## ProofPFN
+
+- `docs/proofpfn.md` covers `dicee_pretrain_synthetic`, `--model PCUltra` and `python -m benchmarks.proofpfn`.
+- `dicee/synthetic_kg/streams.py` uses version strings and family names in seed keys. Preserve these and the order of floating-point sums for reproducible updates.
+- Keep the regression checks in `tests/fixtures/proofpfn/pins.json` strict. Regenerate values only for deliberate changes to the prior. See `tests/proofpfn_fixtures.py`.
+- Reserve `heldout44` for evaluation after model selection.
 
 ## Build, Lint, Test
 

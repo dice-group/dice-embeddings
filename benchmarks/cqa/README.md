@@ -1,154 +1,86 @@
 # Complex query answering benchmarks
 
-Evaluation of complex query answering (CQA) on two suites:
+| Suite | Coverage | Answer filters |
+|---|---|---|
+| `ultraquery` | 23 datasets, 14 query types including 5 with negation | Released |
+| `plus_h` | FB15k237+H, NELL995+H and ICEWS18+H, with two extra types (`4p`, `4i`) | Corrected for test, with released controls |
 
-| Suite | Datasets | Query types | Answer filters |
-|---|---|---|---|
-| `ultraquery` | The 23 released UltraQuery datasets: 3 transductive, 9 inductive with new entities, 11 WikiTopics with new entities and relations | 14 (9 positive, 5 negated) | released |
-| `plus_h` | **+H**: FB15k237+H, NELL995+H and ICEWS18+H from [Gregucci et al.](https://arxiv.org/abs/2410.12537), whose hard answers are balanced across the number of links that must be predicted to reach them | 16 (adds `4p`, `4i`) | corrected, with released controls |
-
-Each suite evaluates published methods (UltraQuery, GNN-QE, QTO, CQD, CQD-Hybrid,
-ConE, CLMPT) through native DICE implementations and the ULTRA and TRIX foundation
-models with learned score adapters, each paired with an identity-adapter control.
-Every prediction is scored under two tie policies: sort order, and the exact
-expectation under random ordering of tied scores.
-[PROTOCOL.md](PROTOCOL.md) states the evaluation protocol and every known
-deviation from the publications.
+Both suites report ranks under sort order and the expected ranks under random tie breaking.
+The [protocol](PROTOCOL.md) describes the metrics, [+H](https://arxiv.org/abs/2410.12537)
+filter corrections and differences from published methods.
 
 ## Quick start
 
-Everything runs through one command line from the repository root:
-
-```bash
-python -m benchmarks.cqa {plus_h,ultraquery} COMMAND [options]
-```
-
-| Command | Purpose |
-|---|---|
-| `setup` | Download the selected datasets and released checkpoints and install the shipped adapters; `--check` only reports missing files and checksum mismatches |
-| `evaluate` | Evaluate recipes, or any subset of them |
-| `train` | Train the UltraQuery comparison baselines with pinned author code |
-| `build` | Build the runtime image, or with `--training BASE_IMAGE` the CPU author-training image |
-
-`evaluate` needs no preparation. `--split` is required, so the test split is
-only ever evaluated on request:
+Preview two methods on validation queries without downloading data.
 
 ```bash
 python -m benchmarks.cqa plus_h evaluate --split valid --output results/cqd-negation \
-  --methods cqd cqd-hybrid --datasets FB15k237+H --query-types negation
+  --methods cqd cqd-hybrid --datasets FB15k237+H --query-types negation --dry-run
 ```
 
-Each entry writes `OUTPUT/ENTRY/result.json`, with the metrics of both tie
-policies and the inference settings, and `ranks.sqlite3`, with the ranks of
-every hard answer. Paired controls go to the subdirectories `without-adapter`
-and `released-filters`. Repeating a command resumes it; completed entries are
-not computed again.
+Remove `--dry-run` to fetch missing inputs and evaluate. The default device is CUDA.
+Use `--device cpu` for CPU inference and `--max-queries-per-shape 2` for a small run.
+Choose `--split valid` or `--split test` explicitly.
 
-`setup` runs on the host with only the standard library. `evaluate` calls it
-first; `--no-setup` instead requires existing inputs. Downloads are streamed
-with bounded buffers and disk-space checks, released checkpoints are checked by
-SHA-256, and existing files are never replaced. If the +H authors' model host
-rejects automated downloads, pass `--models-archive iscqa-compl-models.zip`.
-`--dry-run` prints resolved recipes, input sources or the Docker command
-without reading inputs or writing files.
-
-Commands run in the current environment, which needs DICE and PyTorch. With
-`--image IMAGE`, `evaluate` and `train` run in the pinned Docker runtime
-instead; the host then needs only Python 3, Docker and, for GPUs, the NVIDIA
-Container Toolkit. Containers have no network access, read inputs from
-`--input-root` (default: the repository) read-only, and write only below
-`--output`, which must lie below the input root. `--gpu cdi` selects CDI device
-access and `--gpu none` runs on CPU. An output directory records the image it
-was started with and accepts no other image.
-
-```bash
-export IMAGE=dicee/cqa:local
-python -m benchmarks.cqa plus_h build --image "$IMAGE"            # one image serves both suites
-python -m benchmarks.cqa plus_h evaluate --image "$IMAGE" --split valid --output "$PWD/results/plus-h"
-```
+- `--input-root DIR` sets the dataset and checkpoint directory. It defaults to the
+  repository in a source checkout and the current directory after a wheel install.
+- `setup` prepares inputs separately. `setup --check` reports missing files and checksum
+  mismatches. `evaluate --no-setup` uses existing files and verifies pinned weights offline.
+- If the +H host rejects automated downloads, pass `--models-archive iscqa-compl-models.zip`.
+- Each entry writes `result.json` and `ranks.sqlite3` below `OUTPUT/ENTRY/`. Repeat the
+  command to resume. Use a new output directory when changing settings or inputs.
 
 ## Recipes and selection
 
-A recipe fixes method, checkpoint, dataset, query types, query batches and
-execution options. Each suite directory holds its public recipes:
+Each suite uses `baselines.json` and `kgfm_adapters.json` by default. See the
+[+H recipes](../plus_h), [UltraQuery recipes](../ultraquery) and [shared adapters](../adapters).
+A recipe fixes the model, checkpoint, dataset, query types and execution settings.
 
-| File | Contents |
-|---|---|
-| `plus_h/baselines.json` | The seven published methods on the three +H datasets (21 entries) |
-| `plus_h/kgfm_adapters.json` | ULTRA and TRIX with `2i`/`3i`-trained adapters (6 entries, each with an identity control) |
-| `plus_h/kgfm_kgicl.json` | KG-ICL with the product adapter (3 entries, each with an identity control) |
-| `ultraquery/baselines.json` | Native UltraQuery on all 23 datasets |
-| `ultraquery/kgfm_adapters.json` | ULTRA and TRIX with `2i`/`3i`-trained adapters on all 23 datasets |
-| `ultraquery/kgfm_kgicl.json` | KG-ICL with the product adapter on all 23 datasets (each with an identity control) |
-| `ultraquery/comparisons.json` | ULTRA link-prediction weights, an incoming-relation heuristic and QTO |
-| `ultraquery/trained_baselines.json` | QTO on FB15k and inductive GNN-QE, after `train` |
-
-Defaults are `baselines.json` and `kgfm_adapters.json`; `--manifests FILE ...`
-replaces them, for example with the KG-ICL recipes ([KG-ICL guide](../../docs/kgicl.md#complex-query-answering)).
-Adapter weights shared by both suites are in [`benchmarks/adapters`](../adapters).
-Recipe files list shared `defaults` once per method, and each entry only what
-differs; `{dataset}` in an ID is filled in.
-[`tests/recipe_fingerprints.json`](tests/recipe_fingerprints.json) pins every
-resolved entry, so a recipe change is always visible in review.
-
-Selectors combine freely and apply to `setup` and `evaluate`:
-
-- `--methods`, `--datasets`, `--entries`: omit them or pass `all` for every recipe.
-- `--query-types`: individual types and the groups `epfo`, `negation` and `all`,
-  for example `--query-types epfo 2in`. Omit it to keep each recipe's coverage.
-- `--split valid` and `--max-queries-per-shape N` give reproducible samples.
-
-The +H CQD and CQD-Hybrid recipes cover all 16 types, using signed-atom (CQD-A)
-negation with +H scoring; `--atomic-negation` enables it for custom recipes.
-
-The default `bounded` profile runs CQD and CQD-Hybrid in 8 GB of GPU memory
-(`row_batch_size` and `final_batch_size` 32, no reference batching) with
-unchanged beams; `--profile reference` keeps the dense batches of the released
-code.
+- Filter `setup` or `evaluate` with `--methods`, `--datasets` or `--entries`.
+  `--query-types` accepts individual types and the groups `epfo`, `negation` and `all`.
+- `--manifests FILE ...` replaces the defaults. Both suites include `kgfm_kgicl.json`
+  for [KG-ICL](../../docs/kgicl.md#complex-query-answering). For a custom
+  `pcultra-adapter` recipe, supply a [ProofPFN checkpoint](../../docs/proofpfn.md#query-answering)
+  and its matching adapter.
+- UltraQuery also provides `comparisons.json` for ULTRA link prediction, an incoming-relation
+  heuristic and QTO, plus `trained_baselines.json` for locally trained baselines.
 
 ## Ablations
 
-- **Inference graph** (+H): `--inference-graphs train train+valid`.
-  Graph-based methods use train+valid facts by default; ConE, CLMPT and CQD do
-  not read the graph and run once. IDs gain `-graph-train` or `-graph-train-valid`.
-- **Observed facts** (ULTRA/TRIX): `--observed-facts none atomic` or `all`,
-  with unchanged adapter weights. IDs gain `-facts-MODE`.
-- **Answer filters** (+H): every test prediction is also scored with the
-  released filters (`released-filters`); `--answer-filter released` uses the
-  released filters only.
-- **Adapters**: every shipped ULTRA/TRIX entry has a `without-adapter` control
-  scored from the same backbone batches.
+- For +H test queries, compare `--inference-graphs train train+valid`. The default is
+  `train+valid`. Validation always uses training facts. Graph-independent methods run once.
+- +H test results include `released-filters/`. Use `--answer-filter released` to run only that control.
+- KGFM recipes with paired controls write `without-adapter/` from the same backbone scores.
+  Use `--observed-facts all` to compare `none`, `atomic` and `both` with fixed weights.
 
 ## Hardware and parallelism
 
-`--hardware-profile h100` is the configuration measured on full validation
-splits on H100 80 GB and H100 NVL GPUs: ULTRA/TRIX use atomic batches of 16, a
-512 MiB budget for calibrated scores, and a 24 GiB cache of raw backbone scores
-in host memory, kept per row so that the beams of different queries share it.
-`--kgfm-batch-size N` overrides the batch. Other methods keep their settings.
-These settings can change the last bits of scores; each result records them.
+For deterministic KGFM evaluation on CUDA, run `export CUBLAS_WORKSPACE_CONFIG=:4096:8`
+before starting Python. The Docker image sets this variable.
 
-`evaluate` accepts `--gpus 0 1 2 3`: each entry runs in a fresh worker that
-sees one GPU, longest methods first, with results identical to a sequential
-run. `--workers-per-gpu 2` overlaps one worker's host work with another's GPU
-work, for about 1.5 times the throughput of one worker; with the H100 profile
-each KGFM worker stays below 12 GiB of GPU memory and holds up to 24 GiB of
-host memory. Keep one worker per GPU on GPUs shared with other jobs.
+The default `bounded` profile uses batches of 32 for CQD and CQD-Hybrid.
+`--profile reference` restores the released dense batching. `--hardware-profile h100` uses
+KGFM batches of 16, a 512 MiB score cache and up to 24 GiB of host memory per worker
+for raw scores. Override the batch size with `--kgfm-batch-size`.
 
-The QTO recipes build each relation's thresholded calibrated matrix once, from
-the released canonical 100-head blocks, and keep it in CSR form: up to 6 GiB
-on the GPU (`matrix_bytes`) and 32 GiB in host memory (`host_matrix_bytes`),
-least recently used out first. Scores are identical to computing the rows for
-every query, which recomputes almost a whole relation matrix for each chained
-projection and needs days per full test split.
+Use `--gpus 0 1` to distribute entries across GPUs. `--workers-per-gpu` defaults to one.
+For Docker, build one runtime for both suites from a Git checkout.
+
+```bash
+export IMAGE=dicee/cqa:local
+python -m benchmarks.cqa plus_h build --image "$IMAGE"
+python -m benchmarks.cqa plus_h evaluate --image "$IMAGE" --split valid --output "$PWD/results/plus-h"
+```
+
+The host prepares inputs. Containers run offline with read-only inputs and write under
+`--output`, which must be inside `--input-root`. Use `--gpu cdi` for CDI or
+`--gpu none --device cpu` for CPU. Each output directory is bound to one image.
 
 ## UltraQuery comparison baselines
 
-`trained_baselines.json` needs weights trained locally with pinned author code
-(QTO and InductiveQE checkouts below `Experiments/query-baselines/upstream` in
-the input root). Training defaults to CPU and the authors' hyperparameters,
-selects checkpoints on validation MRR only, and records code revisions, inputs,
-environment and checkpoint hashes in `training.json`:
+Place the pinned QTO and InductiveQE checkouts under `Experiments/query-baselines/upstream`
+in the input root. Inductive GNN-QE needs the [corrected v2.0 data](https://zenodo.org/records/7306046)
+verified against the [file hashes](../ultraquery/inductive-v2-files.json).
 
 ```bash
 python -m benchmarks.cqa ultraquery build --image "$IMAGE-training" --training "$IMAGE"
@@ -156,27 +88,11 @@ python -m benchmarks.cqa ultraquery train --image "$IMAGE-training" \
   --output "$PWD/checkpoints/ultraquery_benchmark-trained" --methods qto inductive-gnnqe
 ```
 
-Each job also writes a `manifest.json` for its checkpoint; at the default
-output path above, `trained_baselines.json` finds the checkpoints directly.
-`evaluate` checks `training.json` against the checkpoint and the dataset files
-before it scores a trained baseline, and stores the record with the result.
-
-Inductive GNN-QE requires the complete corrected v2.0 InductiveQE archives
-([Zenodo 7306046](https://zenodo.org/records/7306046)); every file is checked
-against [`inductive-v2-files.json`](../ultraquery/inductive-v2-files.json).
-`--smoke` trains a tiny model for one update, to test the setup; its
-`training.json` records the `smoke` profile. The author runtime applies three
-mechanical TorchDrug build fixes
-([`training/torchdrug_compat.py`](training/torchdrug_compat.py)) without
-changing kernel arithmetic.
+Training defaults to CPU and selects checkpoints on validation MRR. Add `--smoke` for
+a single update. Each job writes `manifest.json` and `training.json`. Evaluation verifies
+the recorded inputs and checkpoint before scoring.
 
 ## Tests
 
-```bash
-python -m pytest benchmarks
-```
-
-runs the harness and protocol tests on CPU without datasets. The tests that
-train with author code are skipped unless `DICEE_INDUCTIVE_REFERENCE_ROOT`
-points to the pinned InductiveQE checkout, with the author dependencies
-installed and the pinned QTO checkout below `Experiments/query-baselines/upstream/qto`.
+Run `python -m pytest benchmarks/cqa/tests` from the checkout. Author-training tests
+require the pinned checkouts, their dependencies and `DICEE_INDUCTIVE_REFERENCE_ROOT`.

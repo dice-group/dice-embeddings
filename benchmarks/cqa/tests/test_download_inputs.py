@@ -111,6 +111,18 @@ def test_complete_public_inputs_do_not_contact_network_and_install_shipped_adapt
     adapter = next(iter(manifest['entries'][0]['adapters'].values()))
     assert (tmp_path / adapter).read_bytes() == (REPO / adapter).read_bytes()
     inputs.ensure_inputs(manifest, tmp_path, suite='ultraquery', download_missing=False)
+    weight.write_bytes(b'changed after setup')
+    with pytest.raises(ValueError, match='checksum mismatch'):
+        inputs.ensure_inputs(manifest, tmp_path, suite='ultraquery', download_missing=False)
+
+
+def test_setup_rejects_missing_custom_adapter(tmp_path):
+    manifest = recipes('ultraquery', methods=['ultra-adapter'], datasets=['WikiTopicsQuery:art'])
+    manifest['archives'] = {}
+    manifest['entries'][0].update(checkpoint='custom.pt', adapters={'product': 'missing-adapter.json'})
+    (tmp_path / 'custom.pt').write_bytes(b'custom weights')
+    with pytest.raises(FileNotFoundError, match='missing-adapter.json'):
+        inputs.ensure_inputs(manifest, tmp_path, suite='ultraquery')
 
 
 def test_custom_labels_are_not_mixed_with_public_data_and_missing_custom_weights_fail(tmp_path, monkeypatch):

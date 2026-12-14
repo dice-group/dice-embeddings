@@ -2,7 +2,7 @@
 
 This guide explains how to use DICE Embeddings for complex multi-hop query answering using EPFO (Existential Positive First-Order) queries and their supported negated forms.
 
-Ordinary KGEs and ULTRA/TRIX/Flock share the same evaluator. Scores default to
+Ordinary KGEs, ULTRA, PCUltra, TRIX, Flock and KG-ICL share the same evaluator. Scores default to
 sigmoid memberships (`use_logits=False`), and every query respects the answer
 limit `k`. Use `beam_size` to control intermediate search independently.
 
@@ -637,7 +637,7 @@ candidate_drugs = model.answer_multi_hop_query(
 
 - **Tests:** [test_answer_multi_hop_query.py](../../tests/test_answer_multi_hop_query.py) — Complete examples
 - **Research:** [Query2Box paper](https://arxiv.org/abs/2002.05969) — Theoretical foundation
-- **Benchmarks:** [benchmarks/cqa](../../benchmarks/cqa/README.md) — UltraQuery and +H evaluation
+- [UltraQuery and +H evaluation](#training-and-evaluating-query-methods)
 
 ---
 
@@ -664,11 +664,31 @@ candidate_drugs = model.answer_multi_hop_query(
 
 ## Training and evaluating query methods
 
-Fit adapters with `python -m dicee.query_answering fit --help`; prepare source
-queries with `python -m dicee.query_answering prepare --help`. The backbone stays
+Use `python -m dicee.query_answering prepare --help` to prepare source queries and
+`python -m dicee.query_answering fit --help` to fit an adapter. The backbone stays
 frozen, and the saved adapter records its configuration and backbone fingerprint.
-The default is linear `context_scores` (16 parameters) for every backbone;
+The default is linear `context_scores` (16 parameters) for every backbone.
 `--feature-mode context` or `global` selects simpler alternatives.
+
+For a saved `KGE` experiment, load the fitted adapter and use the same t-norm as during
+fitting. Graph models reuse their saved graph. Other models need the training triples
+for context features and observed facts.
+
+```python
+import numpy as np
+from dicee import KGE
+from dicee.models.graph_model import GraphKGE
+from dicee.query_answering import QueryContext, QueryScoreAdapter
+
+model = KGE(path="Experiments/complex-family")
+family = "http://www.benchmark.org/family#"
+query = (family + "F9M167", (family + "hasSibling", family + "married"))
+adapter = QueryScoreAdapter.load(f"{model.path}/adapter.json", model=model.model)
+context = None
+if not isinstance(model.model, GraphKGE):
+    context = QueryContext(np.load(f"{model.path}/train_set.npy"), model.num_entities, model.num_relations)
+answers = model.answer_multi_hop_query("2p", query, adapter=adapter, context=context, tnorm="prod", k=3)
+```
 
 A backbone also runs without a fitted adapter, with the rule calibration. It turns each score
 row into memberships with a softmax over the tails times the number of observed tails, capped
@@ -677,19 +697,22 @@ below one. Candidates at the cap keep the order of their scores:
 ```python
 from dicee.query_answering import QueryScoreAdapter
 
-QueryScoreAdapter.rule(model).save("rule.json")   # bound to this backbone, no training
+QueryScoreAdapter.rule(model.model).save("rule.json")
 ```
 
-Use the file as the adapter of a recipe. `QueryScoreAdapter.rule(model, calibration="softmax-mass-ties")`
+Use the file as the adapter of a recipe. `QueryScoreAdapter.rule(model.model, calibration="softmax-mass-ties")`
 gives the calibration of FIT in the same way, and `load_method("ultraquery", ...,
 calibration="softmax-degree-ties")` applies the rule calibration in UltraQuery's executor.
 
 The `dicee.query_answering.methods` package exposes ConE, CLMPT, CQD/CQD-Hybrid,
 GNN-QE, QTO, UltraQuery, and `load_method()` for their released checkpoints.
-`dicee.query_answering.evaluate_method()` evaluates these methods and our
-ULTRA/TRIX adapters through the same filtered ranking and checkpoint machinery.
-It accepts a recipe with `method`, `checkpoint`, `dataset`, and `root`; KGFM recipes
+`dicee.query_answering.evaluate_method()` uses the same filtered ranking and checkpoint
+logic for these methods and KGFM adapters.
+It accepts a recipe with `method`, `checkpoint`, `dataset`, and `root`. KGFM recipes
 also specify `adapters`, per-type `operators`, and `selection_protocol`.
+The method `pcultra-adapter` takes a [ProofPFN](../proofpfn.md#query-answering) checkpoint as its
+backbone. The recipe option `score_input` (`raw` or `log_softmax`) selects the input of the
+sigmoid calibrations.
 
 The CLI evaluates a JSON recipe, or a list of recipes with unique `id` fields:
 
@@ -699,9 +722,8 @@ python -m dicee.scripts.evaluate_query_methods \
   --split valid --max-queries-per-shape 2 --device cuda
 ```
 
-It supports every loaded dataset family, including UltraQuery and +H. The
-[benchmark harness](../../benchmarks/cqa/README.md) selects methods, datasets and
-query types from the public recipes:
+For UltraQuery and +H, `benchmarks.cqa` selects methods, datasets and query types
+from the public recipes. See `benchmarks/cqa/README.md` for setup and controls.
 
 ```bash
 python -m benchmarks.cqa plus_h evaluate --methods ultra-adapter --datasets FB15k237+H \

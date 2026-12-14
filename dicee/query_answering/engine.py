@@ -305,7 +305,7 @@ class QueryAnswerer:
         token, adapter_token = self.scorer.cache_token(), state_token(self.adapter)
         if token is None and self.scorer.raw_cache is not None:
             self.scorer.raw_cache.clear()
-        token = ((token, adapter_token, tuple(self.adapter.configuration.items()), use_logits)
+        token = ((token, adapter_token, tuple(self.adapter.configuration.items()), self.adapter.observed_tie_break, use_logits)
                  if token is not None and adapter_token is not None else None)
         if token is None or token != self._cache_token:
             self.clear_cache()
