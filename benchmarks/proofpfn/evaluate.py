@@ -154,20 +154,29 @@ def _result(manifest: Manifest, entry: GraphEntry, graph: GraphData, queries: Qu
     return result
 
 
-def _check_stored(path: Path, manifest: Manifest, system: System) -> None:
-    """Refuse a stored result file that belongs to another manifest file, sample rule or model file.
-
-    A stored result counts as done, so its label must still mean the same graph set and the same model.
-
-    Raises:
-        manifests.InputError: When the stored file differs in one of the three.
-    """
+def _check_stored(path: Path, manifest: Manifest, entry: GraphEntry, system: System) -> None:
+    """Only reuse ranks for the same graph, checkpoint, protocol and sampling settings."""
     stored = read_result(path)
-    differs = [what for what, old, new in (('manifest file', stored.get('manifest', {}).get('sha256'), manifest.sha256),
-                                           ('sample rule', stored.get('sample_rule'), manifest.sample_rule),
-                                           ('model file', stored.get('model_sha256'), system.sha256())) if old != new]
-    if differs:
-        raise InputError(f'{path} is a result of another {" and ".join(differs)}; remove it, or choose another --out or model name')
+    # Checkpoint identity comes from the digest, so moving a file leaves its results usable.
+    spec = stored.get('system')
+    if not isinstance(spec, dict):
+        raise InputError(f'{path} has no valid system record')
+    spec.pop('checkpoint', None)
+    expected = system.spec()
+    expected.pop('checkpoint')
+    setting = official_setting(entry) if isinstance(system, OfficialFlock) else None
+    for what, old, new in (
+        ('manifest file', stored.get('manifest'), dict(name=manifest.name, sha256=manifest.sha256)),
+        ('graph', stored.get('graph'), entry.name),
+        ('sample rule', stored.get('sample_rule'), manifest.sample_rule),
+        ('model file', stored.get('model_sha256'), system.sha256()),
+        ('label', stored.get('label'), system.label),
+        ('protocol', stored.get('protocol'), PROTOCOL),
+        ('system configuration', spec, expected),
+        ('Flock setting', stored.get('flock_setting'), setting),
+    ):
+        if old != new:
+            raise InputError(f'{path} is a result of another {what}. Choose another --out or model name.')
 
 
 def evaluate_graph(manifest: Manifest, entry: GraphEntry, systems: Sequence[System], out: PathLike, *, root: PathLike = REPO,
@@ -191,8 +200,7 @@ def evaluate_graph(manifest: Manifest, entry: GraphEntry, systems: Sequence[Syst
 
     Raises:
         manifests.ManifestError: When the graph fails its hash check.
-        manifests.InputError: For systems with the same label, for a stored result file of another manifest file, sample
-            rule or model file, and for a graph without a test fact.
+        manifests.InputError: For duplicate labels, incompatible stored results or a graph without test facts.
         systems.SystemCheckError: When a system cannot run on the graph.
         FloatingPointError: When a model returns a score that is not finite.
         RuntimeError: On CUDA, when ``CUBLAS_WORKSPACE_CONFIG`` is not a deterministic setting.
@@ -205,7 +213,7 @@ def evaluate_graph(manifest: Manifest, entry: GraphEntry, systems: Sequence[Syst
     for system in systems:
         path = result_path(out, manifest, system.label, entry)
         if path.exists():
-            _check_stored(path, manifest, system)
+            _check_stored(path, manifest, entry, system)
             statuses[system.label] = 'exists'
     todo = [s for s in systems if s.label not in statuses]
     if not todo:
@@ -221,9 +229,10 @@ def evaluate_graph(manifest: Manifest, entry: GraphEntry, systems: Sequence[Syst
             began = time.monotonic()
             system.check()
             setting = official_setting(entry, graph) if isinstance(system, OfficialFlock) else None
-            model = attach(system.build_model(graph.num_entities, graph.num_relations, setting), graph.train, graph.num_entities,
-                           graph.num_relations, device, system.query_batch_size(setting))
+            model = None
             try:
+                model = attach(system.build_model(graph.num_entities, graph.num_relations, setting), graph.train, graph.num_entities,
+                               graph.num_relations, device, system.query_batch_size(setting))
                 rows = rank_queries(model, queries)
             except torch.cuda.OutOfMemoryError:
                 logger.error('%s: %s ran out of CUDA memory', entry.name, system.label)

@@ -134,12 +134,12 @@ def flock_setting(entities: int, edges: int, suite_id: Optional[str] = None) -> 
                 script=list(script) if script else None, source='script' if script else 'rule', walks=walks, passes=passes)
 
 
-def official_setting(entry: GraphEntry, graph: GraphData) -> dict[str, Any]:
-    """The official Flock setting of a graph, after checking train.txt against the manifest's size.
+def official_setting(entry: GraphEntry, graph: Optional[GraphData] = None) -> dict[str, Any]:
+    """Derive Flock's settings from the manifest and verify the graph size when loading train.txt.
 
     Args:
         entry: The graph's manifest entry, with ``size`` and ``suite_id``.
-        graph: The loaded graph.
+        graph: The loaded graph, omitted when checking a cached result.
 
     Returns:
         The fields of ``flock_setting`` and ``rule`` (``FLOCK_RULE``).
@@ -149,10 +149,11 @@ def official_setting(entry: GraphEntry, graph: GraphData) -> dict[str, Any]:
             the stated rule).
     """
     setting = flock_setting(entry.size['entities'], entry.size['inference_edges'], entry.suite_id)
-    found = inference_stats(graph.train)
-    if found != (setting['entities'], setting['edges']):
-        raise SystemCheckError(f'{entry.name}: train.txt has {found[0]} entities and {found[1]} distinct triples, the manifest '
-                               f"{setting['entities']} and {setting['edges']}: no official Flock setting")
+    if graph is not None:
+        found = inference_stats(graph.train)
+        if found != (setting['entities'], setting['edges']):
+            raise SystemCheckError(f'{entry.name}: train.txt has {found[0]} entities and {found[1]} distinct triples, the manifest '
+                                   f"{setting['entities']} and {setting['edges']}: no official Flock setting")
     return dict(rule=FLOCK_RULE, **setting)
 
 
@@ -201,10 +202,12 @@ class Checkpoint:
     Attributes:
         label: The label of the result files.
         path: The checkpoint file.
+        expected_seed: The seed requested by a template, if any.
     """
 
     label: str
     path: Path
+    expected_seed: Optional[int] = None
     _checkpoint: Optional[Mapping[str, Any]] = field(default=None, init=False, repr=False)
     _sha256: Optional[str] = field(default=None, init=False, repr=False)
 
@@ -219,10 +222,13 @@ class Checkpoint:
         if not Path(self.path).is_file():
             raise SystemCheckError(f'{self.label}: missing {self.path}')
         try:
-            self._checkpoint = read_checkpoint(self.path)
+            checkpoint = read_checkpoint(self.path)
         except CheckpointError as error:
             raise SystemCheckError(f'{self.label}: {error}') from None
+        if self.expected_seed is not None and checkpoint['seed'] != self.expected_seed:
+            raise SystemCheckError(f"{self.label}: expected seed {self.expected_seed}, found {checkpoint['seed']} in {self.path}")
         self._sha256 = file_sha256(self.path)
+        self._checkpoint = checkpoint
 
     def build_model(self, num_entities: int, num_relations: int, setting: Optional[Mapping[str, Any]] = None) -> GraphKGE:
         """The frozen model on the CPU, without a graph (``check`` runs first if it has not).
@@ -442,7 +448,17 @@ def checkpoints(spec: str, seeds: Sequence[int] = SEEDS) -> list[Checkpoint]:
         return [Checkpoint(name, Path(template))]
     if fields != {'seed'}:
         raise SystemCheckError(f'{name}: the checkpoint template may hold {{seed}} and no other field')
-    return [Checkpoint(f'{name}.seed{seed}', Path(template.format(seed=seed))) for seed in seeds]
+    return [Checkpoint(f'{name}.seed{seed}', Path(template.format(seed=seed)), expected_seed=seed) for seed in seeds]
+
+
+def check_group(name: str, members: Sequence[Checkpoint]) -> None:
+    """Only combine distinct seeds of one variant, update and weight type."""
+    specs = [member.spec() for member in members]
+    if len({s['seed'] for s in specs}) != len(specs) or len({m.label for m in members}) != len(members):
+        raise SystemCheckError(f'{name}: checkpoint seeds and labels must be distinct')
+    for key in ('variant', 'updates', 'weights'):
+        if len({s[key] for s in specs}) > 1:
+            raise SystemCheckError(f'{name}: inconsistent {key} across seeds')
 
 
 def reference(label: str, root: Union[str, Path] = CHECKPOINTS, one_microbatch: bool = True) -> Reference:

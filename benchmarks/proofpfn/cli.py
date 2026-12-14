@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
-from .manifests import REPO, InputError, read_manifest
+from .manifests import InputError, read_manifest
 
 EXIT_INPUT, EXIT_OOM, EXIT_TERM = 2, 3, 143
 COMMANDS = {
@@ -35,7 +35,7 @@ def _graph_options(sub: argparse.ArgumentParser) -> None:
     sub.add_argument('--set', required=True, help='a manifest name (ultra54, heldout44) or a manifest file')
     sub.add_argument('--view', default=None, help='a view of the manifest (ultra54: trans, ind_e, ind_er; heldout44: published, converted; default: all)')
     sub.add_argument('--graphs', default=None, help='comma list of graph names')
-    sub.add_argument('--data-root', type=Path, default=REPO, help='the folder that the manifest paths are relative to (default: the repository)')
+    sub.add_argument('--data-root', type=Path, default=Path('.'), help='base directory for manifest paths (default: current directory)')
 
 
 def _system_options(sub: argparse.ArgumentParser) -> None:
@@ -50,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     Returns:
         The parser, with one subcommand per entry of ``COMMANDS``.
     """
-    parser = argparse.ArgumentParser(prog='python -m benchmarks.proofpfn', description='Zero-shot link prediction on frozen graph sets (README.md).',
+    parser = argparse.ArgumentParser(prog='python -m benchmarks.proofpfn', description='Zero-shot link prediction on fixed graph splits.',
                                      epilog='exit codes: 0 done, 1 internal error, 2 wrong input (one error line), 3 a system ran out of CUDA '
                                             'memory on a graph, 143 stopped by SIGTERM')
     commands = parser.add_subparsers(dest='command', required=True)
@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ('check', 'run'):
         _system_options(sub[name])
         sub[name].add_argument('--references', default='', help='comma list of trix, ultra3g, flock')
-        sub[name].add_argument('--checkpoint-root', type=Path, default=REPO / 'checkpoints', help='the folder of the reference checkpoints (default: checkpoints/)')
+        sub[name].add_argument('--checkpoint-root', type=Path, default=Path('checkpoints'), help='reference checkpoint directory (default: checkpoints/)')
         sub[name].add_argument('--flock-passes-in-sequence', action='store_true',
                                help="run official Flock's passes of a query one after another, not as one microbatch")
     sub['run'].add_argument('--out', type=Path, required=True, help='the output root of the result files')
@@ -100,8 +100,8 @@ def _seeds(args: argparse.Namespace) -> list[int]:
         seeds = [int(s) for s in args.seeds.split(',') if s]
     except ValueError:
         raise UsageError(f'--seeds {args.seeds!r}: expected a comma list of integers') from None
-    if not seeds or len(set(seeds)) != len(seeds):
-        raise UsageError(f'--seeds {args.seeds!r}: expected distinct integers')
+    if not seeds or min(seeds) < 0 or len(set(seeds)) != len(seeds):
+        raise UsageError(f'--seeds {args.seeds!r}: expected distinct nonnegative integers')
     return seeds
 
 
@@ -119,8 +119,11 @@ def _checkpoint_groups(args: argparse.Namespace) -> dict[str, list[Any]]:
 
 
 def _systems(args: argparse.Namespace) -> list[Any]:
-    from .systems import reference
-    systems: list[Any] = [system for members in _checkpoint_groups(args).values() for system in members]
+    from .systems import check_group, reference
+    systems: list[Any] = []
+    for name, members in _checkpoint_groups(args).items():
+        check_group(name, members)
+        systems.extend(members)
     systems += [reference(label, args.checkpoint_root, one_microbatch=not args.flock_passes_in_sequence) for label in args.references.split(',') if label]
     if not systems:
         raise UsageError('give at least one --model or --references')
@@ -183,9 +186,6 @@ def _prior(args: argparse.Namespace) -> int:
     if not set(families) <= set(FAMILIES) or not 1 <= args.per_family <= PER_FAMILY:
         raise UsageError(f'there are 1 to {PER_FAMILY} held-out worlds (--per-family) of each of the families {FAMILIES}')
     device = _device(args.device)
-    for members in groups.values():
-        for system in members:
-            system.check()
     record = evaluate(groups, families, args.per_family, device)
     atomic_write_bytes(args.out, (json.dumps(record, indent=1) + '\n').encode())
     print('| family | worlds | ' + ' | '.join(f'MRR {name}' for name in groups) + ' |')

@@ -1,4 +1,5 @@
 """The evaluation runner on the CPU: ranks, the result file, stored results, and official Flock."""
+import json
 import shutil
 
 import numpy as np
@@ -14,12 +15,12 @@ from tests.proofpfn_fixtures import clean_checkpoints
 from .helpers import tiny_graph, write_graph, write_manifest
 
 
-def research_rank(v: torch.Tensor, target: int, mask: torch.Tensor) -> int:
-    """``lockbox-v5-runtime/lb5_eval.rank``: the pessimistic rank of the reference runs."""
+def pessimistic_rank_reference(v: torch.Tensor, target: int, mask: torch.Tensor) -> int:
+    """Count all eligible candidates scoring at least as high as the target."""
     return int(((v >= v[target]) & mask).sum())
 
 
-def test_pessimistic_ranker_equals_the_research_rank():
+def test_pessimistic_ranker_matches_reference():
     rng = np.random.default_rng(0)
     ranker = FilteredRanker(tie_policy='pessimistic')
     for _ in range(400):
@@ -31,7 +32,7 @@ def test_pessimistic_ranker_equals_the_research_rank():
         others = sorted(set(rng.integers(0, n, int(rng.integers(0, n))).tolist()) - {target})
         mask = torch.ones(n, dtype=torch.bool)
         mask[torch.tensor(others, dtype=torch.long)] = False
-        assert ranker.rank(v, target, others, exclude_target=False) == research_rank(v, target, mask)
+        assert ranker.rank(v, target, others, exclude_target=False) == pessimistic_rank_reference(v, target, mask)
 
 
 def test_metrics():
@@ -100,6 +101,36 @@ def test_a_stored_result_of_another_model_or_manifest_is_refused(tiny, tmp_path)
     changed = mf.read_manifest(write_manifest(tmp_path / 'tiny.json', root, {'g': root / 'KGs' / 'g'}))   # another file of the name "tiny"
     with pytest.raises(mf.InputError, match='another manifest file'):
         ev.evaluate_graph(changed, changed.entry('g'), systems[:1], tmp_path / 'out', root=root, device='cpu')
+
+
+@pytest.mark.parametrize('field', ['graph', 'protocol', 'label'])
+def test_stored_result_must_match_requested_evaluation(tiny, tmp_path, field):
+    root, manifest, systems = tiny
+    entry, system = manifest.entry('g'), systems[0]
+    record = ev.read_result(ev.result_path(root / 'out', manifest, system.label, entry))
+    record[field] = 'h'
+    path = ev.result_path(tmp_path, manifest, system.label, entry)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(record))
+    with pytest.raises(mf.InputError, match=field):
+        ev.evaluate_graph(manifest, entry, [system], tmp_path, root=root, device='cpu')
+
+
+def test_stored_result_must_match_flock_sampling(tiny, tmp_path):
+    root, manifest, systems = tiny
+    entry, flock = manifest.entry('g'), sy.reference('flock')
+    record = ev.read_result(ev.result_path(root / 'out', manifest, systems[0].label, entry))
+    record.update(label=flock.label, system=flock.spec(), model_sha256=flock.sha256(), flock_setting=sy.official_setting(entry))
+    path = ev.result_path(tmp_path, manifest, flock.label, entry)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(record))
+    sequential = sy.reference('flock', one_microbatch=False)
+    with pytest.raises(mf.InputError, match='system configuration'):
+        ev.evaluate_graph(manifest, entry, [sequential], tmp_path, root=root, device='cpu')
+    record['flock_setting']['passes'] += 1
+    path.write_text(json.dumps(record))
+    with pytest.raises(mf.InputError, match='Flock setting'):
+        ev.evaluate_graph(manifest, entry, [flock], tmp_path, root=root, device='cpu')
 
 
 def test_a_graph_without_a_test_fact_is_refused(tmp_path):

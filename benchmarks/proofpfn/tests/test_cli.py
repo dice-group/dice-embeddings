@@ -67,6 +67,7 @@ def test_refusals(tmp_path, capsys):
                     ['check', '--set', gate, '--model', f'ts={tmp_path}/{{seed}}-{{other}}.pt'], ['check', '--set', gate, '--model', 'ts={seed'],
                     ['check', '--set', gate, '--model', f'ts={template}', '--model', f'ts={template}'],
                     ['check', '--set', gate, '--model', f'ts={template}', '--seeds', '42,x'],
+                    ['check', '--set', gate, '--model', f'ts={template}', '--seeds=-1'],
                     ['check', '--set', gate, '--model', f'ts={template}', '--seeds', '42,42'],
                     ['check', '--set', gate, '--model', f'ts={tmp_path}/none-{{seed}}.pt'],
                     ['run', '--set', gate, '--model', f'ts={template}', '--device', 'gpu', '--out', str(tmp_path / 'rows')],

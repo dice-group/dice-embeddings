@@ -1,4 +1,6 @@
 """The systems: model options and labels, built models, the reference pins, and Flock's official setting."""
+import shutil
+
 import pytest
 import torch
 
@@ -26,6 +28,26 @@ def test_model_options_give_one_system_per_seed(tmp_path):
                          ('ts=x{}.pt', 'no other field'), ('ts=x{seed.pt', 'template')):
         with pytest.raises(sy.SystemCheckError, match=message):
             sy.checkpoints(bad)
+
+
+def test_checkpoint_seed_must_match_template(tmp_path):
+    template = clean_checkpoints(tmp_path, 'PCUltra-S')
+    shutil.copyfile(template.format(seed=42), template.format(seed=43))
+    system = sy.checkpoints(f'pc={template}', (43,))[0]
+    for read in (system.check, system.spec):
+        with pytest.raises(sy.SystemCheckError, match='expected seed 43, found 42'):
+            read()
+
+
+@pytest.mark.parametrize(('field', 'value'), [('variant', 'PCUltra-HT'), ('updates', 1), ('weights', 'ema')])
+def test_seeds_must_use_the_same_training_settings(tmp_path, field, value):
+    template = clean_checkpoints(tmp_path, 'PCUltra-S')
+    path = template.format(seed=43)
+    stored = torch.load(path, weights_only=True)
+    stored[field] = value
+    torch.save(stored, path)
+    with pytest.raises(sy.SystemCheckError, match=f'inconsistent {field}'):
+        sy.check_group('pc', sy.checkpoints(f'pc={template}'))
 
 
 def test_a_missing_or_invalid_file_is_refused(tmp_path):

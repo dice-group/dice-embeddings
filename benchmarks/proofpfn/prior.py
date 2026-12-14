@@ -32,7 +32,7 @@ from dicee.synthetic_kg.streams import stage2_family
 from dicee.synthetic_kg.variants import VARIANTS
 
 from .data import rank_of
-from .systems import Checkpoint
+from .systems import Checkpoint, check_group
 
 FAMILIES = ('rec1', 'attr2', 'list1', 'categorical2', 'plain')
 HELDOUT_FIRST = {'rec1': 8_810_000, 'attr2': 7_810_000, 'list1': 11_810_000, 'categorical2': 7_700_000}
@@ -168,6 +168,7 @@ def evaluate(groups: Mapping[str, Sequence[Checkpoint]], families: Sequence[str]
         require_cublas_workspace()
     models: dict[str, dict[str, ULTRA]] = {}
     for name, members in groups.items():
+        check_group(name, members)
         models[name] = {}
         for system in members:
             model = system.build_model(0, 0)
