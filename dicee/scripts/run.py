@@ -3,12 +3,12 @@ import json
 
 from dicee.evaluation._filtering import TIE_POLICIES
 from dicee.executer import ContinuousExecute, Execute
-from dicee.models.pcultra import pcultra_options
-from dicee.models.ultra import PAIR_CHANNELS, RELATION_WEIGHTINGS
 
 
 def get_default_arguments(description=None):
     """ Extends lightning Trainer's arguments with ours """
+    from dicee.models.ultra import PAIR_CHANNELS, RELATION_WEIGHTINGS
+
     parser = argparse.ArgumentParser(add_help=False)
     # Default Trainer param https://pytorch-lightning.readthedocs.io/en/stable/common/trainer.html#methods
     # Knowledge graph related arguments
@@ -265,6 +265,8 @@ def get_default_arguments(description=None):
 
     args = parser.parse_args(description)
     if args.model == 'PCUltra':
+        from dicee.models.pcultra import pcultra_options
+
         try:
             vars(args).update(pcultra_options(vars(args), explicit=True))
         except ValueError as error:

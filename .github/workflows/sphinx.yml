@@ -10,13 +10,11 @@ on:
 
 jobs:
   docs:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.11 builds
     permissions:
       contents: write
     strategy:
       matrix:
-        # The newest 3.11 that setup-python provides for the runner image; an exact patch release
-        # can be missing for a newer image (3.11.14 has no build for Ubuntu 26.04).
         python-version: [ "3.11" ]
       max-parallel: 5
 

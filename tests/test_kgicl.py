@@ -223,10 +223,8 @@ def test_invalid_settings_and_ids(facts):
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is unavailable")
 @pytest.mark.parametrize("deterministic", [False, True])
-def test_cuda_fused_path_matches_and_is_batch_invariant(facts, deterministic, monkeypatch):
+def test_cuda_fused_path_matches_and_is_batch_invariant(facts, deterministic):
     pytest.importorskip("triton")
-    # PyTorch requires this for deterministic cuBLAS; the CQA Docker image sets it.
-    monkeypatch.setenv("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     model = KGICL(dict(num_entities=6, num_relations=3, kgicl_query_batch_size=4)).set_graph(facts).eval().requires_grad_(False)
     queries = torch.cat((facts[:, :2], torch.tensor([[5, 0], [1, 2]])))
     with torch.no_grad():
@@ -344,12 +342,11 @@ def test_zero_epoch_official_checkpoint_format(tmp_path):
     assert json.loads((tmp_path / "run" / "configuration.json").read_text())["kgicl_dim"] == 32
 
 
-def test_query_rows_are_bitwise_independent_of_batching(facts, monkeypatch):
+def test_query_rows_are_bitwise_independent_of_batching(facts):
     """The query evaluator caches rows across beams and controls; batching must not change a row."""
     from dicee.query_answering.context import QueryContext, attached_context
     from dicee.query_answering.engine import AtomicScorer
     from dicee.query_answering.method_evaluation import deterministic_kgfm
-    monkeypatch.setenv("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     context = QueryContext([tuple(t) for t in facts.tolist()], 6, 3)
     conditions = [(h, r) for h in range(6) for r in range(3)]
     for device in ["cpu"] + (["cuda"] if torch.cuda.is_available() else []):
