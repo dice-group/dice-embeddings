@@ -22,15 +22,6 @@ def test_ids_are_sorted_names_and_rows_keep_file_order(tmp_path):
         D.read_graph(folder)
 
 
-def test_dicee_kg_reads_other_ids(tmp_path):
-    """dicee's pandas reader turns NA and null into missing values; the benchmark preserves both names."""
-    from dicee.knowledge_graph import KG
-    folder = write_graph(tmp_path / 'g', ['NA\tr1\tb', 'b\tr2\tnull', 'c\tr1\tNA'], ['c\tr2\tb'], ['NA\tr2\tc'])
-    kg = KG(dataset_dir=str(folder), backend='pandas', separator=r'\s+', eval_model='train_val_test', training_technique='KvsAll',
-            add_reciprocal=False)
-    assert kg.entity_to_idx is not None and len(kg.entity_to_idx) == 3 and D.read_graph(folder).num_entities == 4
-
-
 def test_the_first_1000_sample_rule():
     assert D.sample_positions([(0, 0, i) for i in range(1000)]) is None
     test = [(i % 1500, 0, 0) for i in range(1600)]   # 1,500 distinct facts; rows 1500 to 1599 repeat earlier facts

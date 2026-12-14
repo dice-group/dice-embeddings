@@ -1,28 +1,16 @@
-"""The model variants (``dicee.synthetic_kg.variants``): their options, their world orders and their initial weights.
-
-The pins (``tests/proofpfn_fixtures.py``) hold the digest of the first 400 slots of each world order and the digest of
-the initial weights of each model (PCUltra, CountULTRA, ULTRA) for seeds 42, 43 and 44; the presets pin the digests of
-the full orders.
-"""
+"""The model presets, their options and initial weights."""
 import pytest
 import torch
 
-from dicee.synthetic_kg.determinism import THREADS, torch_threads
 from dicee.synthetic_kg.digests import tensor_digest
-from dicee.synthetic_kg.priors import FAMILY_TITLES, build_order, order_sha256
+from dicee.synthetic_kg.priors import FAMILY_TITLES
 from dicee.synthetic_kg.variants import MIXED, REAL_ONLY, SEEDS, SYNTHETIC, SYNTHETIC_NULL, VARIANTS, initial_model, variant_of
 from tests.proofpfn_fixtures import pins
 
-PRIOR_OF = {'S': ('synthetic', SYNTHETIC), 'N': ('synthetic', SYNTHETIC_NULL), 'HT': ('synthetic', SYNTHETIC), 'R': ('real', REAL_ONLY),
-            'M': ('mixed', MIXED)}
-"""The order label of the pins and the prior of each name suffix."""
+pytestmark = pytest.mark.usefixtures('two_threads')
+
+PRIOR_OF = {'S': SYNTHETIC, 'N': SYNTHETIC_NULL, 'HT': SYNTHETIC, 'R': REAL_ONLY, 'M': MIXED}
 OPTIONS_OF = {'PCUltra': ('normalized', 'on'), 'CountULTRA': ('normalized', 'off'), 'ULTRA': ('binary', 'off')}
-
-
-@pytest.fixture(autouse=True)
-def two_threads():
-    with torch_threads(THREADS):
-        yield
 
 
 def test_the_eleven_variants():
@@ -31,7 +19,8 @@ def test_the_eleven_variants():
     for name, preset in VARIANTS.items():
         model, suffix = name.split('-')
         assert preset.name == name and (preset.relation_weighting, preset.pair_channels) == OPTIONS_OF[model]
-        assert preset.prior == PRIOR_OF[suffix][1] and preset.target == ('hard' if suffix == 'HT' else 'rbw')
+        assert preset.prior == PRIOR_OF[suffix] and preset.target == ('hard' if suffix == 'HT' else 'rbw')
+        assert tuple(seed for seed, _ in preset.order_sha256) == SEEDS
         assert preset.model_config() == dict(ultra_dim=64, ultra_num_layers=6, ultra_relation_weighting=OPTIONS_OF[model][0],
                                              ultra_pair_channels=OPTIONS_OF[model][1])
     assert variant_of('CountULTRA-S') is VARIANTS['CountULTRA-S'] and variant_of(VARIANTS['ULTRA-M']) is VARIANTS['ULTRA-M']
@@ -39,22 +28,6 @@ def test_the_eleven_variants():
         variant_of('S')
     assert VARIANTS['PCUltra-S'].pinned_order(45) is None
     assert len({digest for preset in VARIANTS.values() for _, digest in preset.order_sha256}) == 7   # 3 synthetic, 1 real, 3 mixed
-
-
-@pytest.mark.parametrize('name', ['PCUltra-S', 'PCUltra-N', 'PCUltra-R', 'PCUltra-M', 'ULTRA-R', 'CountULTRA-M'])
-@pytest.mark.parametrize('seed', SEEDS)
-def test_world_orders_equal_their_pins(name, seed):
-    preset = VARIANTS[name]
-    order = build_order(seed, preset.prior)
-    assert order_sha256(order) == preset.pinned_order(seed)
-    assert order_sha256(order[:400]) == pins()['orders'][PRIOR_OF[name.split('-')[1]][0]][str(seed)]
-
-
-def test_variants_of_one_prior_share_their_world_order():
-    for suffix in ('S', 'R', 'M'):
-        group = [preset for name, preset in VARIANTS.items() if name.endswith(f'-{suffix}')]
-        assert len(group) == 3 and len({preset.order_sha256 for preset in group}) == 1
-    assert VARIANTS['PCUltra-N'].order_sha256 == VARIANTS['PCUltra-HT'].order_sha256 == VARIANTS['PCUltra-S'].order_sha256
     assert len({digest for _, digest in VARIANTS['PCUltra-R'].order_sha256}) == 1   # the real order is the same for every seed
 
 

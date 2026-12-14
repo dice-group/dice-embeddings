@@ -15,15 +15,10 @@ from dicee.synthetic_kg.checkpoint import (
     read_checkpoint,
     save_checkpoint,
 )
-from dicee.synthetic_kg.determinism import THREADS, torch_threads
 from dicee.synthetic_kg.digests import tensor_digest
 from dicee.synthetic_kg.variants import VARIANTS, initial_model
 
-
-@pytest.fixture(autouse=True)
-def two_threads():
-    with torch_threads(THREADS):
-        yield
+pytestmark = pytest.mark.usefixtures('two_threads')
 
 
 def checkpoint_of(variant: str, seed: int = 42, **changes) -> dict:

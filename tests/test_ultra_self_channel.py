@@ -11,10 +11,11 @@ import torch
 from dicee.models._relation_weights import SELF_EDGE_TYPE, pair_channel_weights, pair_counts, relation_count_weights, self_link_counts
 from dicee.models.ultra import PAIR_CHANNELS, ULTRA
 from dicee.synthetic_kg.checkpoint import CheckpointError, make_checkpoint, model_from_checkpoint
-from dicee.synthetic_kg.determinism import THREADS, torch_threads
 from dicee.synthetic_kg.prepare import prepare_world
 from dicee.synthetic_kg.variants import ANALYSIS_VARIANTS, VARIANTS, initial_model, variant_of
 from tests.proofpfn_fixtures import pinned_world
+
+pytestmark = pytest.mark.usefixtures('two_threads')
 
 # 5 entities and 3 relations; (3, 2, 3) is a self-link.
 FACTS = torch.tensor([[0, 0, 1], [0, 0, 2], [1, 1, 2], [2, 0, 3], [3, 1, 0], [3, 2, 3], [1, 2, 0]])
@@ -22,12 +23,6 @@ NO_LOOPS = FACTS[FACTS[:, 0] != FACTS[:, 2]]
 REFLEXIVE = torch.tensor([[x, 0, x] for x in range(6)])
 SYMMETRIC = torch.tensor([[0, 0, 1], [1, 0, 0], [2, 0, 3], [3, 0, 2], [4, 0, 5], [5, 0, 4]])
 NORMALIZED = dict(ultra_relation_weighting='normalized')
-
-
-@pytest.fixture(autouse=True)
-def two_threads():
-    with torch_threads(THREADS):
-        yield
 
 
 def small(**options) -> ULTRA:

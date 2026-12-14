@@ -109,12 +109,15 @@ def pinned_world(name: str) -> tuple[Slot, World]:
     return slot, world(int(seed), slot, PRIORS[label])
 
 
-def world_pin(slot: Slot, generated: World) -> dict[str, Any]:
-    """The pin of a world: its slot and the digests of its content, its record and its prepared tensors for PCUltra."""
+def world_pin(name: str) -> dict[str, Any]:
+    """Generate a world once and fingerprint its contents, metadata and prepared PCUltra tensors."""
+    slot, generated = pinned_world(name)
+    content = content_sha256(generated.batch)
+    record = record_sha256(generated)
     options = VARIANTS['PCUltra-S'].model_config()
     prepared = prepare_world(generated, slot, options['ultra_relation_weighting'], options['ultra_pair_channels'])
-    return dict(slot=list(slot), content=content_sha256(generated.batch), record=record_sha256(generated),
-                prepared=tensor_digest(prepared_tensors(prepared)))
+    assert list(prepared.tasks) == list(generated.batch) and prepared.num_queries == 30
+    return dict(slot=list(slot), content=content, record=record, prepared=tensor_digest(prepared_tensors(prepared)))
 
 
 def require_training_pin_environment() -> None:
@@ -148,10 +151,7 @@ def computed_pins() -> dict[str, Any]:
 
     The worlds are those of the present file (their names and slots); the real worlds need their source graphs.
     """
-    worlds = {}
-    for name in pins()['worlds']:
-        slot, generated = pinned_world(name)
-        worlds[name] = world_pin(slot, generated)
+    worlds = {name: world_pin(name) for name in pins()['worlds']}
     orders: dict[str, dict[str, str]] = {}
     mixtures = {}
     for label in ('synthetic', 'real', 'mixed'):

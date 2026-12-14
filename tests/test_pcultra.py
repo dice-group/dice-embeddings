@@ -6,16 +6,11 @@ import torch
 
 from dicee.models.pcultra import EDGE_TYPES, PCUltra, PCUltraRelationModel, count_weights, pair_edges, sparse_relation_graph
 from dicee.models.ultra import ULTRA, relation_graph
-from dicee.synthetic_kg.determinism import THREADS, torch_threads
+
+pytestmark = pytest.mark.usefixtures('two_threads')
 
 CONFIG = {'ultra_dim': 16, 'ultra_num_layers': 3, 'ultra_query_batch_size': 4}
 OPTIONS = {'ultra_relation_weighting': 'normalized', 'ultra_pair_channels': 'on'}
-
-
-@pytest.fixture(autouse=True)
-def two_threads():
-    with torch_threads(THREADS):
-        yield
 
 
 def random_graph(seed: int, entities: int = 40, relations: int = 6, facts: int = 160) -> tuple[torch.Tensor, int, int]:

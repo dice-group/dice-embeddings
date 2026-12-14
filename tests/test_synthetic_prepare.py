@@ -1,59 +1,44 @@
-"""The worker preparation (``dicee.synthetic_kg.prepare``) against the pinned worlds.
+"""Generate ProofPFN worlds and check their prepared graphs, weights, targets and masks."""
+from collections import Counter
 
-The pins (``tests/proofpfn_fixtures.py``) hold per world the digest of its prepared tensors for PCUltra: per task the
-graph, the relation graph (types 0 to 3, then the pair types 4 and 5) and its float64 weights, the counts, the RB-W
-rows ``soft`` and the context masks. CountULTRA and ULTRA take the block of types 0 to 3 of the same relation graph.
-"""
 import pytest
 import torch
 
 from dicee.models.ultra import ULTRA
 from dicee.synthetic_kg.batch import WorldBatch
-from dicee.synthetic_kg.determinism import THREADS, torch_threads
-from dicee.synthetic_kg.digests import tensor_digest
 from dicee.synthetic_kg.prepare import context_answers, prepare_slot, prepare_task, prepare_world, rbw_answers
 from dicee.synthetic_kg.variants import VARIANTS
-from tests.proofpfn_fixtures import PRIORS, pinned_world, prepared_tensors, require_real_sources
-from tests.synthetic_worlds import WORLDS
+from tests.proofpfn_fixtures import PRIORS, pinned_world, pins, require_real_sources, world_pin
+
+pytestmark = pytest.mark.usefixtures('two_threads')
 
 PCU = VARIANTS['PCUltra-S'].model_config()
-SMALL = ('42/synthetic/plain/0', '42/synthetic/list1/4', '42/synthetic/statistical/2', '42/null/attr2/4', '43/synthetic/plain/1')
+WORLDS = pins()['worlds']
+# Keep small examples of each family in the fast suite, including rule and control worlds.
+FAST = {
+    '42/synthetic/plain/0', '42/synthetic/plain/1', '42/synthetic/plain/2', '42/synthetic/plain/4',
+    '42/synthetic/plain/50', '43/synthetic/plain/1', '42/synthetic/structured/50', '42/synthetic/statistical/2',
+    '42/synthetic/categorical2/0', '42/synthetic/attr2/3', '42/synthetic/list1/4', '44/synthetic/rec1/0',
+    '42/null/categorical2/0', '42/null/attr2/3', '42/null/attr2/4', '42/null/list1/4', '44/null/rec1/0',
+    '44/real/real/1',
+}
 
 
-@pytest.fixture(autouse=True)
-def two_threads():
-    with torch_threads(THREADS):
-        yield
+def test_pins_cover_all_world_families():
+    counts = Counter(tuple(name.split('/')[1:3]) for name in WORLDS)
+    assert counts == {
+        **{('synthetic', family): 11 for family in PRIORS['synthetic'].shares},
+        **{('null', spec.name): 9 for spec in PRIORS['null'].families},
+        ('real', 'real'): 10,
+    }
+    assert FAST <= WORLDS.keys()
 
 
-def check_prepared(name: str) -> None:
-    """Prepare a pinned world for PCUltra and compare the digest of its prepared tensors."""
-    slot, generated = pinned_world(name)
-    prepared = prepare_world(generated, slot, PCU['ultra_relation_weighting'], PCU['ultra_pair_channels'])
-    assert tensor_digest(prepared_tensors(prepared)) == WORLDS[name]['prepared'], f'{name}: the prepared tensors differ'
-    assert list(prepared.tasks) == list(generated.batch) and prepared.num_queries == 30
-
-
-@pytest.mark.parametrize('name', SMALL)
-def test_prepared_world_equals_its_pin(name):
-    check_prepared(name)
-
-
-@pytest.mark.slow
-def test_every_pinned_world_prepares_like_its_pin():
-    names = [name for name in WORLDS if name.split('/')[2] != 'real']
-    assert len(names) == 113
-    for name in names:
-        check_prepared(name)
-
-
-@pytest.mark.slow
-def test_every_pinned_real_world_prepares_like_its_pin():
-    require_real_sources()
-    names = [name for name in WORLDS if name.split('/')[2] == 'real']
-    assert len(names) == 10
-    for name in names:
-        check_prepared(name)
+@pytest.mark.parametrize('name', [name if name in FAST else pytest.param(name, marks=pytest.mark.slow) for name in WORLDS])
+def test_world_matches_pin(name):
+    if name.split('/')[1] == 'real':
+        require_real_sources()
+    assert world_pin(name) == WORLDS[name]
 
 
 @pytest.mark.parametrize('variant', ['CountULTRA-S', 'ULTRA-S'])

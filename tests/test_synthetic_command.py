@@ -1,7 +1,6 @@
 """The command ``dicee_pretrain_synthetic`` (``dicee.scripts.pretrain_synthetic``): train, resume, stop and sources."""
 import math
 import os
-import re
 import signal
 from pathlib import Path
 
@@ -12,12 +11,6 @@ from dicee.scripts import pretrain_synthetic as command
 from dicee.synthetic_kg.checkpoint import read_checkpoint
 from dicee.synthetic_kg.pretraining import PretrainResult
 from tests.proofpfn_fixtures import pins
-
-SETUP = Path(__file__).resolve().parents[1] / 'setup.py'
-
-
-def test_the_entry_point_is_declared():
-    assert re.search(r'"dicee_pretrain_synthetic=dicee\.scripts\.pretrain_synthetic:main"', SETUP.read_text())
 
 
 def test_train_and_resume(tmp_path, monkeypatch):

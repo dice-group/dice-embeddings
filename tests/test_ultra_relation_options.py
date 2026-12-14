@@ -11,17 +11,12 @@ from dicee.config import Namespace
 from dicee.models._relation_weights import INCIDENCE_PAIRS, incidence_counts, pair_channel_weights, pair_counts, relation_count_weights, self_link_counts, unique_rows
 from dicee.models.ultra import ULTRA, build_relation_graph
 from dicee.scripts.run import get_default_arguments
-from dicee.synthetic_kg.determinism import THREADS, torch_threads
+
+pytestmark = pytest.mark.usefixtures('two_threads')
 
 # Direct triples of 3 entities and 2 relations; (0, 1) carries both relations.
 DIRECT = torch.tensor([[0, 0, 1], [0, 1, 1], [0, 1, 2], [1, 1, 2]])
 FACTS = torch.tensor([[0, 0, 1], [0, 0, 2], [1, 1, 2], [2, 0, 3], [3, 1, 0], [3, 2, 3], [1, 2, 0]])
-
-
-@pytest.fixture(autouse=True)
-def two_threads():
-    with torch_threads(THREADS):
-        yield
 
 
 def small(**options) -> ULTRA:
