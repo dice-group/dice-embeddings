@@ -38,8 +38,8 @@ def checkpoint_state(path):
 def state_token(model):
     """Cheap mutation token; inference tensors cannot safely be retained in caches.
 
-    Use normal PyTorch parameter/buffer updates (copy_, load_state_dict, optimizers),
-    not writes through .data, which bypass PyTorch's mutation counters.
+    Use ``copy_``, ``load_state_dict`` or an optimizer to update parameters and buffers.
+    Writes through ``.data`` bypass PyTorch's mutation counters.
     """
     tensors = (*model.named_parameters(), *model.named_buffers())
     if any(t.is_inference() for _, t in tensors):

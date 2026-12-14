@@ -15,6 +15,8 @@ Welcome to DICE Embeddings!
 
    usage/main
    ultra
+   kgicl
    proofpfn
+   guides/multi_hop_queries
    autoapi/dicee/index
 
