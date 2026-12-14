@@ -78,7 +78,7 @@ RESULTS_DIR = Path(__file__).parent / "results"
 RUNS_DIR    = RESULTS_DIR / "runs_big_data"
 RESULTS_DIR.mkdir(exist_ok=True)
 RUNS_DIR.mkdir(exist_ok=True)
-RESULTS_CSV = RESULTS_DIR / "big_data_results.csv"
+RESULTS_CSV = RESULTS_DIR / "big_data_results_try.csv"
 
 # ── Datasets ───────────────────────────────────────────────────────────────
 DW = ROOT / "KGs" / "DW"
@@ -89,14 +89,7 @@ DATASETS = {
     "Wikidata+": str(DW / "Wikidata+"),
 }
 
-# ── Clifford signatures to compare (all at dim=2048) ─────────────────────
-#
-# Divisibility check: dim % 2^(p+q+r) == 0  for FullDeCaL
-#   Cl(0,1,0): n=1, 2^1=2,   2048%2=0   ✓  —  minimal, 1 neg generator
-#   Cl(1,1,1): n=3, 2^3=8,   2048%8=0   ✓  —  fully balanced, all types
-#   Cl(3,2,4): n=9, 2^9=512, 2048%512=0 ✓  —  rich mixed, 9 generators
-#   Cl(3,3,3): n=9, 2^9=512, 2048%512=0 ✓  —  symmetric, all types equal
-#
+
 SIGNATURES = [
     (0, 1, 0),   # Cl(0,1,0) — minimal: 1 neg generator,  2 blades,  re=1024
     (0, 0, 1),   # Cl(0,0,1) — balanced: 1 generator,     2 blades,  re=1024

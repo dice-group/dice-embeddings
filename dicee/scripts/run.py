@@ -145,7 +145,7 @@ def get_default_arguments(description=None):
     parser.add_argument('--early_stopping_monitor', type=str, default='MRR',
                         choices=['MRR', 'H@1', 'H@3', 'H@10'],
                         help='Validation metric to monitor for early stopping (default: MRR).')
-    parser.add_argument('--early_stopping_min_delta', type=float, default=1e-4,
+    parser.add_argument('--early_stopping_min_delta', type=float, default=1e-5,
                         help='Minimum absolute improvement required to reset the patience '
                              'counter (default: 1e-4).')
     parser.add_argument('--no_restore_best_weights', action='store_true', default=False,
