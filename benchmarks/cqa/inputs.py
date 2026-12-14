@@ -227,7 +227,7 @@ def fetch_dataset(root, job):
         print(f"Installed {len(files)} files for {job['id']}", flush=True)
 
 
-def fetch_weights(root, weights, models_archive=None):
+def fetch_weights(root, weights, models_archive=None, *, download_missing=True):
     urls = weight_urls()
     pending = []
     for name in weights:
@@ -235,6 +235,8 @@ def fetch_weights(root, weights, models_archive=None):
         if path.is_file():
             if name in WEIGHT_HASHES and digest(path) != WEIGHT_HASHES[name]:
                 raise ValueError(f'Existing checkpoint checksum mismatch: {path}')
+        elif not download_missing:
+            raise FileNotFoundError(f'Checkpoint missing with --no-setup: {path}')
         else:
             if name not in WEIGHT_HASHES:
                 raise ValueError(f'No public download is configured for {path}; provide this custom checkpoint first')
@@ -274,32 +276,29 @@ def ensure_inputs(manifest, input_root, *, suite, models_archive=None, download_
     root = Path(input_root).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     jobs, weights = plan(manifest, suite)
-    missing = [p for p in weights if not target(root, p).is_file()]
     public = json.loads((REPO / 'benchmarks' / suite / 'baselines.json').read_text())
     official = manifest.get('archives', {}).get('datasets') == public['archives']['datasets']
-    if official:
-        missing += [p for job in jobs for p in missing_files(root, job, test_labels)]
     extras = {p for e in manifest['entries'] for p in e.get('adapters', {}).values()}
     extras |= {e['checkpoint'] for e in manifest['entries'] if e['checkpoint'].endswith('.json')}
+    if not download_missing:
+        missing = [p for p in sorted(set(weights) | extras) if not target(root, p).is_file()]
+        if official:
+            missing += [p for job in jobs for p in missing_files(root, job, test_labels)]
+        if missing:
+            raise FileNotFoundError(f'Inputs missing with --no-setup: {missing}')
     for name in sorted(extras):
         path = target(root, name)
-        if not path.is_file():
+        if download_missing and not path.is_file():
             source = target(REPO, name)
-            if not source.is_file() or not download_missing:
-                missing.append(name)
-                continue
+            if not source.is_file():
+                raise FileNotFoundError(f'Provide this custom input first: {path}')
             space(root, source.stat().st_size)
             with source.open('rb') as stream:
                 install(stream, path)
     weights = [name for name in weights if name not in extras]
-    missing = [p for p in missing if not target(root, p).is_file()]
-    if not download_missing:
-        if missing:
-            raise FileNotFoundError(f'Inputs missing with --no-setup: {missing}')
-        return
     if weights:
-        fetch_weights(root, weights, models_archive)
-    if official:
+        fetch_weights(root, weights, models_archive, download_missing=download_missing)
+    if download_missing and official:
         for job in jobs:
             if missing_files(root, job, test_labels):
                 fetch_dataset(root, job)

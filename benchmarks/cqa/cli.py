@@ -36,10 +36,13 @@ def build_parser():
     parser.add_argument('suite', choices=SUITES)
     commands = parser.add_subparsers(dest='command', required=True)
     add = {}
+    # Keep downloaded inputs out of site-packages when running from a wheel.
+    input_root = REPO if (REPO / 'pyproject.toml').is_file() else Path.cwd()
 
     def command(name, help):
         add[name] = commands.add_parser(name, help=help, description=help)
-        add[name].add_argument('--input-root', type=Path, default=REPO, help='Root of datasets and checkpoints (default: repository)')
+        add[name].add_argument('--input-root', type=Path, default=input_root,
+                               help='Root of datasets and checkpoints (default: repository or current directory for installed packages)')
         return add[name]
 
     def recipes(p):
