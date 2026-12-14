@@ -85,19 +85,21 @@ def record_sha256(generated: World) -> str:
 
 
 def prepared_tensors(prepared: PreparedWorld) -> dict[str, torch.Tensor]:
-    """The prepared tensors by name: ``'<task>/graph/<name>'``, ``'<task>/soft'`` and ``'<task>/context_mask'``.
+    """The PCUltra training inputs by name: ``'<task>/graph/<name>'``, ``'<task>/soft'`` and ``'<task>/context_mask'``.
 
-    The graph names are ``graph_triples``, ``relation_id_map``, ``rel_edge_index``, ``rel_edge_type``, ``edge_weight``
-    (only with count weighting) and the int64 scalars ``num_entities``, ``num_relations`` and ``num_direct``.
+    CPU square-root kernels can round the last bit of float64 weights differently.
+    Hash the float32 weights that ULTRA attaches during pretraining.
     """
     out = {}
     for name, task in prepared.tasks.items():
         graph = task.graph
+        weight = graph.relation_graph.edge_weight
+        assert weight is not None and weight.dtype == torch.float64
         values = dict(graph_triples=graph.graph_triples, relation_id_map=graph.relation_id_map, rel_edge_index=graph.relation_graph.edge_index,
-                      rel_edge_type=graph.relation_graph.edge_type, edge_weight=graph.relation_graph.edge_weight,
+                      rel_edge_type=graph.relation_graph.edge_type, edge_weight=weight.float(),
                       num_entities=torch.tensor(graph.num_entities), num_relations=torch.tensor(graph.num_relations),
                       num_direct=torch.tensor(graph.num_direct))
-        out.update({f'{name}/graph/{key}': value for key, value in values.items() if value is not None})
+        out.update({f'{name}/graph/{key}': value for key, value in values.items()})
         out.update({f'{name}/soft': task.soft, f'{name}/context_mask': task.context_mask})
     return out
 

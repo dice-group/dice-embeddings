@@ -148,8 +148,8 @@ def _dense_counts(direct: torch.Tensor, entities: int, relations: int, self_link
             carried.T @ carried)
 
 
-def test_counts_equal_their_dense_definition():
-    """The functions never build a table of entities times relations, and their counts are those of such tables."""
+def test_counts_and_weights_match_the_dense_definition():
+    """Check integer counts exactly and normalized weights to float64 precision."""
     generator = torch.Generator().manual_seed(1)
     for entities, relations, facts in ((6, 2, 25), (30, 5, 400), (120, 9, 900), (3, 4, 40), (40, 1, 60)):
         draw = [torch.randint(size, (facts,), generator=generator) for size in (entities, relations, entities)]
@@ -160,12 +160,18 @@ def test_counts_equal_their_dense_definition():
         direct = direct[torch.randperm(len(direct), generator=generator)]
         for self_links in (True, False):
             counts, degrees, pairs, degree, carried = _dense_counts(direct, entities, relations, self_links)
-            found = incidence_counts(direct, entities, relations)
-            assert torch.equal(found[0], counts) and torch.equal(found[1], degrees)
             found = pair_counts(direct, entities, relations, self_links=self_links)
             assert torch.equal(found[0], pairs) and torch.equal(found[1], degree)
-            assert torch.equal(self_link_counts(direct, entities, relations), carried)
+            channels = pairs if self_links else torch.cat((pairs, carried[None]))
+            scale = (degree[:, None] * degree[None, :]).clamp_min(1).double().sqrt()
+            weights = pair_channel_weights(direct, entities, relations, self_channel=not self_links)
+            torch.testing.assert_close(weights, channels / scale, rtol=1e-15, atol=0)
         assert int(pairs.sum()) > 0 or relations == 1
+        assert torch.equal(self_link_counts(direct, entities, relations), carried)
+        found = incidence_counts(direct, entities, relations)
+        assert torch.equal(found[0], counts) and torch.equal(found[1], degrees)
+        scale = torch.stack([degrees[a, :, None] * degrees[b, None, :] for a, b in INCIDENCE_PAIRS]).clamp_min(1).double().sqrt()
+        torch.testing.assert_close(relation_count_weights(direct, entities, relations), counts / scale, rtol=1e-15, atol=0)
 
 
 def test_weighted_relation_graph_layout():
