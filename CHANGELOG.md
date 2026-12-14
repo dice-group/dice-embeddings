@@ -17,12 +17,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sharded checkpoint save/resume for the `torchFSDP` trainer
 - Adaptive Momentum Weight Averaging and soft-label support
 - `--log_level` CLI flag; TriX model
+- KG-ICL (`KGICL`): official checkpoints in pure PyTorch with seeded, batch-independent prompt graphs, deterministic fused Triton inference, five upstream defects corrected, zero-shot benchmarks, and +H and UltraQuery adapter recipes
+- Complex query answering (`dicee.query_answering`): CQD beam search over KGEs and KGFMs with learned score adapters, negated query types, native UltraQuery, GNN-QE, QTO, CQD, CQD-Hybrid, ConE and CLMPT, and resumable filtered evaluation with exact expected ranks under ties
+- Rule calibration for query answering (`QueryScoreAdapter.rule`): the training-free calibrations of QTO and FIT with the candidates at the cap in the order of their scores, for the beam executor and for UltraQuery's executor (float64 memberships); the forms with tied candidates at the cap stay as controls
+- UltraQuery and +H benchmarks (`python -m benchmarks.cqa`): public recipes for every method, input setup, resumable evaluation of any subset, a pinned Docker runtime, and paired adapter, answer-filter and inference-graph ablations
+- [ProofPFN](docs/proofpfn.md) adds resumable pretraining of ULTRA variants on synthetic graphs, real subgraphs or both with `dicee_pretrain_synthetic`.
+- `--model PCUltra` adds sparse, count-weighted relation graphs and shared entity-pair channels.
+- `python -m benchmarks.proofpfn` evaluates checkpoints on ULTRA-54, 44 held-out graphs and held-out synthetic worlds.
+- Query answering supports `pcultra-adapter` and `score_input="log_softmax"` for sigmoid calibration.
 
 ### Changed
 - KGFM inference accelerated (fused kernels, query reuse, Flock execution)
+- Deterministic KGFM message passing splits hub nodes into balanced, order-preserving partial sums and avoids per-query host synchronization; predictions are bitwise unchanged
+- `KGE.answer_multi_hop_query` uses the shared query engine and accepts score adapters
 - Regression bounds updated for the new embedding initialization (AConEx, CoKE)
 - DeCaL initialization delegates embedding setup to dedicated methods (part of #427)
 - CI ratchets the mypy error count instead of `continue-on-error`
+- ULTRA supports optional count weighting and pair channels. Checkpoints and prepared graphs must match the model options.
+- `GraphKGE` can prepare and attach graphs separately, score query facts on the full graph and load in-memory checkpoints.
 - `KGE.answer_multi_hop_query` now defaults to `use_logits=False` and combines sigmoid probabilities. The T-norms and negation norms are defined on [0, 1]; with raw logits the product T-norm misranked answers (UMLS `2i` MRR 0.009 vs ~0.63). Pass `use_logits=True` for the old behaviour.
 
 ### Fixed

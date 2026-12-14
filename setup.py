@@ -1,5 +1,6 @@
 import re
-from setuptools import setup, find_packages
+
+from setuptools import find_packages, setup
 
 # Installation options:
 # - Default install (CPU-only recommended): pip install dicee --extra-index-url https://download.pytorch.org/whl/cpu
@@ -13,7 +14,8 @@ from setuptools import setup, find_packages
 # Core dependencies (includes torch and lightning)
 # Use --extra-index-url https://download.pytorch.org/whl/cpu for CPU-only installation
 _core_deps = [
-    "numpy==1.26.4",
+    "numpy==1.26.4; python_version < '3.13'",
+    "numpy>=2.1,<3; python_version >= '3.13'",
     "torch>=2.5.1",
     "lightning>=2.5.0.post0",
     "pandas>=2.1.0",
@@ -25,8 +27,9 @@ _core_deps = [
 
 # Optional dependencies for various features
 _optional_deps = [
-    # PyArrow 26 requires NumPy 2.x; keep compatible with our NumPy 1.26 pin.
-    "pyarrow>=11.0.0,<26",
+    # PyArrow 26 requires NumPy 2.x; keep compatible with our NumPy 1.26 pin before Python 3.13.
+    "pyarrow>=11.0.0,<26; python_version < '3.13'",
+    "pyarrow>=11.0.0; python_version >= '3.13'",
     "rdflib>=7.0.0",
     "tiktoken>=0.5.1",
     "pykeen>=1.10.2",
@@ -91,7 +94,11 @@ setup(
     name="dicee",
     description="Dice embedding is an hardware-agnostic framework for large-scale knowledge graph embedding applications",
     version="0.3.3",
-    packages=find_packages(exclude=["tests", "tests.*"]),
+    packages=find_packages(exclude=["tests", "tests.*", "benchmarks.*.tests"]),
+    package_data={
+        "benchmarks": ["adapters/*.json", "plus_h/*.json", "ultraquery/*.json"],
+        "benchmarks.proofpfn": ["manifests/*.json"],
+    },
     extras_require=extras,
     install_requires=list(install_requires),
     author='Caglar Demir',
@@ -103,7 +110,8 @@ setup(
     python_requires='>=3.11',
     entry_points={"console_scripts":
                       ["dicee=dicee.scripts.run:main",
-                       "dicee_vector_db=dicee.scripts.index_serve:main"]},
+                       "dicee_vector_db=dicee.scripts.index_serve:main",
+                       "dicee_pretrain_synthetic=dicee.scripts.pretrain_synthetic:main"]},
     long_description=long_description,
     long_description_content_type="text/markdown",
 )

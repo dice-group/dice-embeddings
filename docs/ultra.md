@@ -57,9 +57,28 @@ when moving an experiment. ULTRA needs the graph to score queries.
 See [KGFM inference speed comparison](kgfm_inference.md) for timings against the
 official implementation.
 
+## Relation-graph options
+
+The defaults preserve the original ULTRA architecture. Checkpoints that record these options in `model_config` require matching settings.
+
+| Option | Default | Other settings |
+|---|---|---|
+| `--ultra_relation_weighting` | `binary` | `normalized` scales messages by normalized incidence counts. |
+| `--ultra_pair_channels` | `off` | `on` adds channels for shared entity pairs in the same and reverse directions. `self` adds a separate channel for self-links. Both require normalized weighting. |
+
+[PCUltra](proofpfn.md#pcultra) uses `normalized` and `on` with sparse inference.
+Use `--model ULTRA` to choose other settings.
+
 For direct model use, import `ULTRA` from `dicee.models`, load weights with
 `load_pretrained(path)`, and attach indexed training triples with `set_graph(...)`.
 Triples follow DICE's `(head, relation, tail)` order.
+
+Like upstream link prediction, ULTRA conditions the relation graph of a tail query
+`(h, r, ?)` on the direct relation, also when `r` is an inverse relation.
+`ultra_relation_conditioning="query"` conditions it on `r` itself, as UltraQuery's
+projection does; with UltraQuery's weights the model then scores atoms exactly
+like UltraQuery's single-source projection. It applies to tail queries
+(`forward_k_vs_all`, `forward_k_vs_sample`).
 
 ## Tests
 

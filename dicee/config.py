@@ -38,6 +38,14 @@ class Namespace(argparse.Namespace):
         self.ultra_dim: int = 64
         self.ultra_num_layers: int = 6
         self.ultra_query_batch_size: int = 8
+        self.ultra_relation_weighting: str = 'binary'
+        """ULTRA's relation-graph messages: 'binary' (official ULTRA) or 'normalized' (scaled by the normalized
+        incidence count of their edge)."""
+
+        self.ultra_pair_channels: str = 'off'
+        """'on' adds two entity-pair edge types to ULTRA's relation graph (6-row relation tables); needs
+        ultra_relation_weighting='normalized'."""
+
         self.trix_checkpoint: Optional[str] = None
         self.trix_dim: int = 32
         self.trix_query_batch_size: int = 8
@@ -55,6 +63,17 @@ class Namespace(argparse.Namespace):
         self.flock_compact_state: bool = True
         self.flock_compile_sampler: bool = True
         self.flock_pack_walks: bool = True
+        self.kgicl_checkpoint: Optional[str] = None
+        self.kgicl_dim: int = 32
+        self.kgicl_attn_dim: int = 5
+        self.kgicl_num_layers: int = 6
+        self.kgicl_prompt_layers: int = 3
+        self.kgicl_prompt_hops: int = 3
+        self.kgicl_shots: int = 5
+        self.kgicl_prompt_open_nodes: int = 50
+        self.kgicl_prompt_seed: int = 0
+        self.kgicl_masked_distances: Optional[list] = None
+        self.kgicl_query_batch_size: int = 8
         self.graph_inference_backend: str = 'auto'
         self.graph_relation_cache_mb: int = 64
         self.graph_projection_cache_mb: int = 64

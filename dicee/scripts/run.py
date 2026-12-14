@@ -8,6 +8,8 @@ from dicee.models.base_model import OPTIMIZERS
 
 def get_default_arguments(description=None):
     """ Extends lightning Trainer's arguments with ours """
+    from dicee.models.ultra import PAIR_CHANNELS, RELATION_WEIGHTINGS
+
     parser = argparse.ArgumentParser(add_help=False)
     # Default Trainer param https://pytorch-lightning.readthedocs.io/en/stable/common/trainer.html#methods
     # Knowledge graph related arguments
@@ -36,10 +38,14 @@ def get_default_arguments(description=None):
     parser.add_argument("--reuse_existing_run_dir", action="store_true",
                         help="If set, reuse the existing path_to_store_single_run directory if it exists. "
                              "If not set, the directory will be deleted and recreated if it exists.")
-    parser.add_argument("--ultra_checkpoint", default=None, help="Official ULTRA checkpoint path")
+    parser.add_argument("--ultra_checkpoint", default=None, help="ULTRA or ProofPFN checkpoint path")
     parser.add_argument("--ultra_dim", type=int, default=64)
     parser.add_argument("--ultra_num_layers", type=int, default=6)
     parser.add_argument("--ultra_query_batch_size", type=int, default=8)
+    parser.add_argument("--ultra_relation_weighting", choices=RELATION_WEIGHTINGS,
+                        help="Relation weighting defaults to binary for ULTRA. PCUltra requires normalized.")
+    parser.add_argument("--ultra_pair_channels", choices=PAIR_CHANNELS,
+                        help="ULTRA defaults to off. Both on and self require normalized weighting. PCUltra requires on.")
     parser.add_argument("--trix_checkpoint", default=None, help="Official TRIX entity/relation checkpoint path")
     parser.add_argument("--trix_dim", type=int, default=32)
     parser.add_argument("--trix_query_batch_size", type=int, default=8)
@@ -57,6 +63,18 @@ def get_default_arguments(description=None):
     parser.add_argument('--flock_compact_state', action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument('--flock_compile_sampler', action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument('--flock_pack_walks', action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--kgicl_checkpoint", default=None, help="Official KG-ICL model_best.tar path")
+    parser.add_argument("--kgicl_dim", type=int, default=32)
+    parser.add_argument("--kgicl_attn_dim", type=int, default=5)
+    parser.add_argument("--kgicl_num_layers", type=int, default=6)
+    parser.add_argument("--kgicl_prompt_layers", type=int, default=3)
+    parser.add_argument("--kgicl_prompt_hops", type=int, default=3)
+    parser.add_argument("--kgicl_shots", type=int, default=5)
+    parser.add_argument("--kgicl_prompt_open_nodes", type=int, default=50)
+    parser.add_argument("--kgicl_prompt_seed", type=int, default=0)
+    parser.add_argument("--kgicl_masked_distances", type=int, nargs="*", default=None,
+                        help="Zero the scores of entities first reached at these hop distances (upstream's optional answer-distance mask)")
+    parser.add_argument("--kgicl_query_batch_size", type=int, default=8)
     parser.add_argument('--graph_inference_backend', choices=['auto', 'torch', 'triton'], default='auto')
     parser.add_argument('--graph_relation_cache_mb', type=int, default=64)
     parser.add_argument('--graph_projection_cache_mb', type=int, default=64)
@@ -67,7 +85,7 @@ def get_default_arguments(description=None):
     # Model related arguments
     parser.add_argument("--model", type=str,
                         default="Keci",
-                        choices=["ULTRA", "TRIX", "TRIXRelation", "Flock", "FlockRelation", "ComplEx", "Keci", "KeciTransformer", "CKeci", "ConEx", "AConEx", "ConvQ", "AConvQ", "ConvO", "AConvO", "QMult",
+                        choices=["ULTRA", "PCUltra", "TRIX", "TRIXRelation", "Flock", "FlockRelation", "KGICL", "ComplEx", "Keci", "KeciTransformer", "CKeci", "ConEx", "AConEx", "ConvQ", "AConvQ", "ConvO", "AConvO", "QMult",
                                  "OMult", "Shallom", "DistMult", "TransE", "MuRE", "TransH", "RotatE", "DualE",
                                  "BytE", "CoKE",
                                  "Pykeen_MuRE", "Pykeen_QuatE", "Pykeen_DistMult", "Pykeen_BoxE", "Pykeen_CP",
@@ -149,7 +167,7 @@ def get_default_arguments(description=None):
                         choices=["None", "train", "train_val", "train_val_test", "test", "val_test", "val", "train_test"],
                         help='Evaluating link prediction performance on data splits. ')
     parser.add_argument("--eval_tie_policy", choices=TIE_POLICIES, default="sort",
-                        help="Prediction ties: legacy sort ordering, best rank (optimistic), "
+                        help="Prediction ties: sort ordering, best rank (optimistic), "
                              "uniform random tied rank, or worst rank (pessimistic).")
     parser.add_argument("--eval_tie_seed", type=int, default=None,
                         help="Seed for independent random tie-breaking; defaults to random_seed.")
@@ -246,9 +264,18 @@ def get_default_arguments(description=None):
     parser.add_argument("--amwa_beta_floor", type=float, default=1e-8,
                         help="Numerical floor for beta_n.")
 
-    if description is None:
-        return parser.parse_args()
-    return parser.parse_args(description)
+    args = parser.parse_args(description)
+    if args.model == 'PCUltra':
+        from dicee.models.pcultra import pcultra_options
+
+        try:
+            vars(args).update(pcultra_options(vars(args), explicit=True))
+        except ValueError as error:
+            parser.error(str(error))
+    else:
+        args.ultra_relation_weighting = args.ultra_relation_weighting or 'binary'
+        args.ultra_pair_channels = args.ultra_pair_channels or 'off'
+    return args
 
 def main():
 
@@ -256,7 +283,7 @@ def main():
     if args.continual_learning:
         ContinuousExecute(args).continual_start()
     else:
-        Execute(get_default_arguments()).start()
+        Execute(args).start()
 
 if __name__ == '__main__':
     main()
