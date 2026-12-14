@@ -1,69 +1,57 @@
-"""Fixed values of the synthetic prior and its pretraining: the training schedule, the stream layout, the world sizes and
-the families' parameters.
-
-The research code built its recipe through a chain of 12 configuration wrappers (from ``demo_context_experiment.recipe``
-up to ``architecture-affinity-v1-runtime/aa_common.cfg``). The legacy world generator reads four of its values: the run
-seed, the world sizes (``WorldConfig``), the query groups per world (``QUERIES``) and the negatives per group
-(``NEGATIVES``). These are the same at every level of the chain; the other fields describe research training that no
-ported component reads. A test pins the four values.
-
-The parameters of the record families are the research ``PARAMS`` dictionaries (``pf_prior2f``, ``pf_attr2``,
-``pf_rec1``, ``pf_list1``) with their key order. A family spec may override entries (``FamilySpec.params``).
-"""
+"""Training schedule, stream offsets and generator defaults for ProofPFN."""
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Mapping, Optional
 
 QUERIES = 30
-"""Query groups per world, over all tasks (the research batch check)."""
+"""Query groups per world, over all tasks."""
 
 HEAD_QUERIES = 15
 """Head-prediction query groups per world, over all tasks."""
 
 NEGATIVES = 512
-"""Negatives per query group (``pf_prior.NEG``, ``st_prior.NEG``, ``sw_prior.NEG``)."""
+"""Negatives per query group."""
 
 STAGE1_WORLDS = 20_000
-"""Worlds of the stage-1 stream ``s1`` (indices 0 to 19,999; ``op_common.N1``)."""
+"""Worlds of the stage-1 stream ``s1`` (indices 0 to 19,999)."""
 
 STAGE2_OFFSET = 20_000
-"""First index of the stage-2 stream ``s2`` (``op_common.S2_OFFSET``)."""
+"""First index of the stage-2 stream ``s2``."""
 
 LEGACY_OFFSET = 300_000
-"""Index offset of the legacy generator for a stream index (``cp_prior.OFFSET``)."""
+"""Index offset of the legacy generator for a stream index."""
 
 STATISTICAL_SHARE = 0.35
-"""Share of stage-2 indices that are statistical worlds (``st_prior.P_STAT``)."""
+"""Share of stage-2 indices that are statistical worlds."""
 
 STRUCTURED_SHARE = 0.5
-"""Share of the other stage-2 indices that are structured worlds (``sw_prior.V2_SHARE``)."""
+"""Share of the other stage-2 indices that are structured worlds."""
 
 CONSTANT_UPDATES = 20_000
-"""Updates at the constant learning rate (``op_common.N1``)."""
+"""Updates at the constant learning rate."""
 
 DECAY_UPDATES = 4_000
-"""Updates of the linear decay to zero after them (``op_common.N2``)."""
+"""Updates of the linear decay to zero after them."""
 
 TOTAL_UPDATES = CONSTANT_UPDATES + DECAY_UPDATES
 """Updates of a run, and the length of its world order."""
 
 LEARNING_RATE = 5e-4
-"""AdamW's learning rate during the constant updates (``op_common.LR``)."""
+"""AdamW's learning rate during the constant updates."""
 
 WEIGHT_DECAY = 0.01
-"""AdamW's weight decay (``op_common.WEIGHT_DECAY``)."""
+"""AdamW's weight decay."""
 
 EMA_DECAY = 0.999
-"""The decay of the exponential moving average of the weights (``op_common.EMA_DECAY``)."""
+"""The decay of the exponential moving average of the weights."""
 
 MICROBATCH = 2
-"""Query rows per backward chunk of an update (``op_common.MICROBATCH``)."""
+"""Query rows per backward chunk of an update."""
 
 
 @dataclass(frozen=True)
 class WorldConfig:
-    """Rule-world sizes of the legacy generator: ``world_first.WorldConfig`` with its default values, without ``mask_keep``,
-    which fed only the research world record."""
+    """Size, density and observation ranges for rule worlds."""
 
     min_core_entities: int = 96
     max_core_entities: int = 192
@@ -79,14 +67,14 @@ class WorldConfig:
 
 
 WORLD = WorldConfig()
-"""The world sizes of the research recipe, which the legacy generator reads."""
+"""Default sizes for the rule generator."""
 
 
 def _frozen(values: dict[str, Any]) -> Mapping[str, Any]:
     return MappingProxyType(values)
 
 
-CATEGORICAL2_PARAMS: Mapping[str, Any] = _frozen(dict(   # pf_prior2f.PARAMS (prior-fix-v2f, fitted 12 October 2026)
+CATEGORICAL2_PARAMS: Mapping[str, Any] = _frozen(dict(
     max_entities=5000,            # hard limit of a world (subjects + values)
     subjects=(400, 4000),         # log-uniform
     groups=(8, 0.3),              # G ~ LogUniform(groups[0], groups[1] * subjects); a first entry below 1 is a share
@@ -119,7 +107,7 @@ CATEGORICAL2_PARAMS: Mapping[str, Any] = _frozen(dict(   # pf_prior2f.PARAMS (pr
     observed=(0.6, 0.95),         # share of observed facts
 ))
 
-ATTR2_PARAMS: Mapping[str, Any] = _frozen(dict(          # pf_attr2.PARAMS (attr-v2): categorical2's plus four entries
+ATTR2_PARAMS: Mapping[str, Any] = _frozen(dict(
     CATEGORICAL2_PARAMS,
     null=0.2,                     # P(null world: every fidelity is 0)
     strength=(0.6, 1.0),          # world strength s of the other worlds
@@ -127,7 +115,7 @@ ATTR2_PARAMS: Mapping[str, Any] = _frozen(dict(          # pf_attr2.PARAMS (attr
     chain=0.3,                    # P(the world has one value chain relation)
 ))
 
-REC1_PARAMS: Mapping[str, Any] = _frozen(dict(           # pf_rec1.PARAMS (rec-v1)
+REC1_PARAMS: Mapping[str, Any] = _frozen(dict(
     max_entities=5000,            # hard limit of a world (rows + values)
     rows=(300, 2500),             # rows of all tables together, log-uniform
     tables=(1, 3),                # tables, uniform integer
@@ -157,7 +145,7 @@ REC1_PARAMS: Mapping[str, Any] = _frozen(dict(           # pf_rec1.PARAMS (rec-v
     observed=(0.6, 0.95),         # share of observed facts
 ))
 
-LIST1_PARAMS: Mapping[str, Any] = _frozen(dict(          # pf_list1.PARAMS (list-v2)
+LIST1_PARAMS: Mapping[str, Any] = _frozen(dict(
     max_entities=20000,           # hard limit of a world (anchors + items + values)
     max_facts=120000,             # hard limit of the facts of a world
     anchors=(200, 3000),          # anchors, log-uniform
@@ -200,25 +188,23 @@ RECORD_PARAMS: Mapping[str, Mapping[str, Any]] = _frozen(dict(
     categorical2=CATEGORICAL2_PARAMS, attr2=ATTR2_PARAMS, rec1=REC1_PARAMS, list1=LIST1_PARAMS))
 """The record families' default parameters, by generator name."""
 
-REAL_PARAMS: Mapping[str, Any] = _frozen(dict(  # pt_real (realworlds-v1 with realworlds-v3's size cap)
-    max_entities=20000,           # RW_MAXN: the largest entity target of a subgraph, log-uniform from 400
+REAL_PARAMS: Mapping[str, Any] = _frozen(dict(
+    max_entities=20000,           # The largest entity target of a subgraph, log-uniform from 400
 ))
 
-REAL_SOURCE_CONTENT_SHA256: Mapping[str, str] = _frozen({   # rw_prior.SOURCES order
+REAL_SOURCE_CONTENT_SHA256: Mapping[str, str] = _frozen({
     'FB15k-237': '1aacee947a9e43f6925d785181a0fa62107cc70eed29fd14ab644056187f3cd6',
     'WN18RR': '6cd0435ae2fb4f0081a809ecd0d0e2b332d4f907aa63754dffdf578e9c24c9f6',
     'CoDEx-M': '540e8c88799fb0e8378f9d0eb5b560ed9ba1ddeb51494ebac95038384dc1e8d1',
 })
-"""The pinned content digest (``priors.real.content_digest``) of each real source graph's ``data.pt``, the research file
-of ``pcu-training-20261026/plan.json`` (the train splits are read); a world draws its source from these names in this
-order."""
+"""Expected content digests for real sources in sampling order. Only training facts enter the sampled graphs."""
 
 GENERATOR_PARAMS: Mapping[str, Mapping[str, Any]] = _frozen(dict(RECORD_PARAMS, real=REAL_PARAMS))
 """The default parameters of every hook generator."""
 
 
 def record_params(generator: str, overrides: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
-    """A hook generator's parameters with overrides; JSON lists become tuples, as the research hooks did.
+    """Apply parameter overrides and convert JSON lists to tuples.
 
     Args:
         generator: ``'categorical2'``, ``'attr2'``, ``'rec1'``, ``'list1'`` or ``'real'``.

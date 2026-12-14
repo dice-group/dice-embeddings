@@ -1,24 +1,9 @@
-"""The control worlds of the legacy generator, and the Horn-world primitives that its rule worlds share.
+"""Generate control worlds and compute Horn-rule closures for the rule generator.
 
-A fifth of the legacy stream indices are control worlds (``legacy.source_arm``). The research built them through six
-generator layers, each a treatment of the one below; the port keeps their order and draws:
-
-1. source world: a world-first world (``world_first.generate_world``, family ``current``) or a world of one logical
-   family (``prior_mechanisms.family_world``: split or repeated composition, transitivity, inverse, symmetry), by the
-   family schedule of ``prior_factorial``, with its observation;
-2. sparse demonstrations: isolated example paths that reveal each rule (``prior_factorial.add_sparse_demonstrations``);
-3. the factorial treatment: a fresh background relation, attached to the paths or spread over the core
-   (``prior_factorial.make_world``, by the topology schedule of ``topology_mix``), and the final id permutation;
-4. the observation dose: later sparse examples hidden, matched background edges added (``demo_context``, arm ``dose``);
-5. the cardinality treatment: a second, disjoint matching of each grid relabelled to the rule
-   (``cardinality_prior``, arm ``multiple``);
-6. endpoint reuse: sixteen copies with merged head-only and tail-only nodes (``endpoint_prior``, arm
-   ``concentrated``).
-
-``control_batches`` samples the two tasks of the update from the final world. The research also hashed every layer into
-a provenance record of the batches (``world_sha256``); no update reads it and no draw depends on it, so the port omits
-it. Only the training split is reachable; the research checks that the construction guarantees (for example the local
-rule applications of a closure) are not repeated.
+One in five stream indices selects a control world. Start with a logical family,
+add example paths, introduce a background relation and permute the IDs.
+Then hide some demonstrations, add a second matching per grid and reuse
+endpoints across sixteen copies. ``control_batches`` draws queries from the result.
 """
 import random
 from collections import defaultdict
@@ -36,7 +21,7 @@ Proofs = dict[Triple, tuple[int, tuple[Triple, ...]]]
 """A derived fact's witness: the index of its rule and the premises of one application (from an earlier round)."""
 
 FACTORIAL_FAMILIES = ('composition_split', 'composition_repeated', 'transitivity', 'inverse', 'symmetry')
-"""The logical families of the factorial schedule next to ``current`` (``prior_factorial.NEW_FAMILIES``)."""
+"""The logical families of the factorial schedule next to ``current``."""
 
 ENDPOINT_COPIES = 16
 """Copies of the endpoint-reuse world (``endpoint_prior.COPIES``)."""
@@ -54,15 +39,15 @@ class Rule:
 
 
 def derive(base: Iterable[Triple], rules: tuple[Rule, ...], limit: Optional[int] = None) -> tuple[frozenset[Triple], Proofs]:
-    """The closure of ``base`` under ``rules`` with one witness per derived fact (``generator.derive``, ``worlds.closure``).
+    """The closure of ``base`` under ``rules`` with one witness per derived fact.
 
     Each round indexes the facts in sorted order and joins rule bodies left to right; the first path found for an
-    endpoint pair is its witness. Both research implementations make exactly these choices.
+    endpoint pair is its witness.
 
     Args:
         base: The base facts.
         rules: The rules.
-        limit: The fact budget of the joint worlds (``worlds.MAX_FACTS``), or ``None``.
+        limit: The fact budget of the joint worlds, or ``None``.
 
     Returns:
         The truth and the witnesses of the derived facts.
@@ -128,9 +113,9 @@ def proof_leaves(fact: Triple, base: frozenset[Triple], proofs: Proofs) -> froze
 
 @dataclass(frozen=True)
 class Episode:
-    """A complete world and its observation (the fields of ``generator.Episode`` that a world reads).
+    """A complete world and its observation.
 
-    Attributes:
+    Args:
         seed: The world's own seed; it seeds the streams of the later layers.
         num_entities: Entity count.
         num_relations: Relation count.
@@ -193,7 +178,7 @@ def _remap_episode(ep: Episode, entities: list[int], relations: list[int]) -> Ep
 # ----------------------------------------------------------------------------------------------- batches
 
 class LegacyBatch(NamedTuple):
-    """One task of a legacy world: the fields of the research ``RecipeBatch``."""
+    """Query and graph data for one task in a rule world."""
 
     groups: torch.Tensor
     head_prediction: torch.Tensor
@@ -346,7 +331,6 @@ def _first_world(seed: int, index: int) -> tuple[Episode, list[dict]]:
                 if tuple(bundle['order']) == rule.body:
                     support.add(bundle['triple'])
     context.update(support)
-    # The research drew a masked view of the context from ``obs`` here, for its world record only.
     entities = rng.sample(range(next_node), next_node)
     relations = rng.sample(range(nr), nr)
     ep = _remap_episode(Episode(world_seed, next_node, nr, rules, frozenset(base), truth, frozenset(context), frozenset(support),
@@ -358,7 +342,7 @@ def _first_world(seed: int, index: int) -> tuple[Episode, list[dict]]:
 
 
 def _family_rules(family: str) -> tuple[Rule, ...]:
-    """The rules of a logical family of the factorial schedule (``prior_mechanisms.family_rules``)."""
+    """The rules of a logical family of the factorial schedule."""
     rules = {'composition_split': (Rule((0, 1), 4), Rule((0, 1, 2), 5)), 'composition_repeated': (Rule((0, 0), 4), Rule((0, 0, 0), 4)),
              'transitivity': (Rule((0, 0), 0),), 'inverse': (Rule((0,), 4, True),), 'symmetry': (Rule((0,), 0, True),)}
     if family not in rules:
@@ -367,7 +351,7 @@ def _family_rules(family: str) -> tuple[Rule, ...]:
 
 
 def _family_world(family: str, seed: int, index: int, blocks: int) -> tuple[Episode, list[dict]]:
-    """A world of balanced endpoint grids of one logical family, split ``test`` (``prior_mechanisms.family_world``).
+    """A world of balanced endpoint grids of one logical family, split ``test``.
 
     Returns:
         The episode and its grid blocks (remapped, with ``correct`` per bundle).
@@ -441,7 +425,7 @@ def _family_world(family: str, seed: int, index: int, blocks: int) -> tuple[Epis
 
 
 def _source_world(seed: int, index: int, family: str) -> tuple[Episode, list[dict]]:
-    """The observed source world of a family (``prior_factorial.source_world``, split ``train``).
+    """The observed source world of a family.
 
     Returns:
         The episode and its grid blocks.
@@ -513,9 +497,9 @@ def _add_sparse_demonstrations(ep: Episode, groups: list[dict]) -> tuple[Episode
 
 @dataclass(frozen=True)
 class FactorialWorld:
-    """A treated world with its target pools (the fields of ``prior_factorial.FactorialWorld`` that a world reads).
+    """A treated world with its target pools.
 
-    Attributes:
+    Args:
         episode: The treated world.
         rule_pool: The held-out rule targets.
         base_pool: The observed base targets.
@@ -558,8 +542,7 @@ def _scheduled_topology(seed: int, index: int) -> str:
 
 
 def _factorial_world(attached: bool, family: str, sparse: tuple[Episode, list[dict]], ids: tuple[list[int], list[int]]) -> FactorialWorld:
-    """The factorial treatment of a source world with sparse demonstrations (``prior_factorial.make_world``, arm
-    ``both`` with ``attached``, else ``rules``).
+    """Add a background relation to a source world with sparse demonstrations.
 
     Raises:
         ValueError: When the world has no held-out planted target, or the fresh relation changed a label.
@@ -678,10 +661,7 @@ def _second_matching(groups: list[dict], seed: int) -> tuple[dict[Triple, Triple
 
 
 def _multiple_matchings(original: FactorialWorld, groups: list[dict]) -> FactorialWorld:
-    """The world with two true matchings per grid (``cardinality_prior.variants``, arm ``multiple``).
-
-    The research also built the arms ``observed`` and ``multiple_observed``, whose checks follow from those of
-    ``control`` and ``multiple``; nothing of them reaches the world.
+    """The world with two true matchings per grid.
 
     Raises:
         ValueError: When the relabelled paths miss a positive, change the geometry or the observation, or a world fails
@@ -757,9 +737,7 @@ def _endpoint_reuse(world: FactorialWorld) -> FactorialWorld:
 
 
 def control_world(seed: int, index: int) -> FactorialWorld:
-    """The control world of a sampler index (``endpoint_prior.make_world(cfg, index, 'concentrated')``).
-
-    The research rebuilt the source world and its sparse demonstrations in three layers; they are built once here.
+    """The control world of a sampler index.
 
     Args:
         seed: The run seed.
@@ -781,7 +759,7 @@ def control_world(seed: int, index: int) -> FactorialWorld:
 
 
 def control_batches(world: FactorialWorld, seed: int, index: int) -> dict[str, LegacyBatch]:
-    """The two tasks of a control world (``prior_factorial.batches``): rule targets from the rule pool, base targets
+    """The two tasks of a control world: rule targets from the rule pool, base targets
     from the base pool, each task's own targets removed from its context.
 
     Args:
@@ -790,7 +768,7 @@ def control_batches(world: FactorialWorld, seed: int, index: int) -> dict[str, L
         index: The sampler index.
 
     Returns:
-        ``'rule'`` and ``'base'`` with the research RecipeBatch fields.
+        The ``'rule'`` and ``'base'`` batches.
 
     Raises:
         ValueError: For a pool below the batch size, or a rule target that lost every planted witness.

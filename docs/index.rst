@@ -14,5 +14,7 @@ Welcome to DICE Embeddings!
    :caption: Contents:
 
    usage/main
+   ultra
+   proofpfn
    autoapi/dicee/index
 

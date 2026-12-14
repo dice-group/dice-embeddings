@@ -37,10 +37,10 @@ FAMILY_TITLES = {'plain': 'Rule', 'structured': 'Structured', 'statistical': 'St
 so they stay fixed; the titles are the names of the families in text."""
 
 RESERVED_STAGE2 = ((90_000, 90_048), (120_000, 160_000))
-"""Stage-2 index ranges that no family stream takes (held-out and fitting worlds; ``pt_common.RESERVED_S2``)."""
+"""Stage-2 index ranges that no family stream takes (held-out and fitting worlds)."""
 
 RESERVED_HOOK = ((130_000, 160_000), (500_000, 501_000))
-"""Hook index ranges that no family stream takes (fitting and gate worlds; ``pt_common.RESERVED_HOOK``)."""
+"""Hook index ranges that no family stream takes (fitting and gate worlds)."""
 
 
 class Slot(NamedTuple):
@@ -55,7 +55,7 @@ class Slot(NamedTuple):
 class FamilySpec:
     """A hook family of a mixture.
 
-    Attributes:
+    Args:
         name: The family name in the mixture.
         generator: The world generator, one of ``GENERATORS``.
         first: The first index of the family's stream.
@@ -96,9 +96,9 @@ class FamilySpec:
 
 
 def parse_mix(text: str) -> dict[str, float]:
-    """Normalized family shares of a mixture string ``'name=share,...'``, sorted by family name (``pt_common.parse_mix``).
+    """Normalized family shares of a mixture string ``'name=share,...'``, sorted by family name.
 
-    The total is a plain left-to-right float sum, as on the Python of the research runs.
+    Sum left to right to keep the cumulative probabilities stable across Python versions.
 
     Args:
         text: The mixture, for example ``'plain=0.5,rec1=0.5'``.
@@ -131,7 +131,7 @@ def parse_mix(text: str) -> dict[str, float]:
 class PriorConfig:
     """A mixture of world families.
 
-    Attributes:
+    Args:
         mix: The mixture string, verbatim (``parse_mix``).
         order_name: The name that seeds the family draws; priors with the same mixture and order name give the same order.
         families: The hook families of the mixture.
@@ -188,7 +188,7 @@ def mixture_bounds(prior: PriorConfig) -> list[tuple[str, float]]:
 
 
 def family_sequence(seed: int, prior: PriorConfig, total: int = TOTAL_UPDATES) -> list[str]:
-    """The family of each of the first ``total`` updates (``pt_common.family_sequence``).
+    """The family of each of the first ``total`` updates.
 
     Args:
         seed: The run seed.
@@ -213,7 +213,7 @@ def _reserved(index: int, ranges: Sequence[tuple[int, int]]) -> bool:
 
 
 def stage2_indices(seed: int, family: str, count: int) -> list[int]:
-    """The first ``count`` stage-2 indices of a family, outside ``RESERVED_STAGE2`` (``pt_common.stage2_indices``).
+    """The first ``count`` stage-2 indices of a family, outside ``RESERVED_STAGE2``.
 
     Args:
         seed: The run seed.
@@ -233,7 +233,7 @@ def stage2_indices(seed: int, family: str, count: int) -> list[int]:
 
 
 def hook_indices(first: int, count: int) -> list[int]:
-    """The first ``count`` indices of a hook family's stream, outside ``RESERVED_HOOK`` (``pt_common.hook_indices``).
+    """The first ``count`` indices of a hook family's stream, outside ``RESERVED_HOOK``.
 
     Args:
         first: The family's first stream index.
@@ -252,7 +252,7 @@ def hook_indices(first: int, count: int) -> list[int]:
 
 
 def build_order(seed: int, prior: PriorConfig, total: int = TOTAL_UPDATES) -> list[Slot]:
-    """The world of each of the first ``total`` updates of a run (``pt_common.build_order``).
+    """The world of each of the first ``total`` updates of a run.
 
     Slot ``i`` depends on the seed, the prior and ``i`` only: the order of a longer run starts with the order of a
     shorter one.
@@ -287,7 +287,7 @@ def build_order(seed: int, prior: PriorConfig, total: int = TOTAL_UPDATES) -> li
 
 
 def order_sha256(order: Sequence[Sequence[Any]]) -> str:
-    """SHA-256 of the lines ``'<family> <source> <index>'`` joined by newlines (``pt_common.order_sha256``).
+    """SHA-256 of the lines ``'<family> <source> <index>'`` joined by newlines.
 
     Args:
         order: Slots, or ``(family, source, index)`` triples.
@@ -299,7 +299,7 @@ def order_sha256(order: Sequence[Sequence[Any]]) -> str:
 
 
 def world(seed: int, slot: Slot, prior: PriorConfig, real_sources: Union[str, Path, None] = None) -> World:
-    """The world of an order slot, checked (the research worker's ``pt_worlds.world`` and ``check_batches``).
+    """Generate and validate the world for one slot.
 
     The world depends on the seed, the slot and the family's spec only; generators draw from their own seeded streams
     and leave every global random state unchanged. A generator error propagates: a run stops on it.
@@ -312,13 +312,11 @@ def world(seed: int, slot: Slot, prior: PriorConfig, real_sources: Union[str, Pa
 
     Returns:
         The world; ``meta['family']`` is the slot's family, and hook families keep the generator's own family name as
-        ``meta['generator_family']``. ``meta['recipe_batch']`` holds per task the research RecipeBatch fields of the
-        legacy template that no update reads (``sampling_seed``, ``requested_positives``).
+        ``meta['generator_family']``. ``meta['recipe_batch']`` records each task's sampling seed and requested positives.
 
     Raises:
-        ValueError: For a slot that does not belong to the prior, or a world that fails ``check_batch``. A generator's own
-            errors propagate too (the research generators never resample a world); every error of the generator or the
-            check carries a note with the seed and the slot.
+        ValueError: For a slot that does not belong to the prior, or a world that fails ``check_batch``. Errors include the seed
+            and slot so the failed world can be reproduced.
     """
     spec = prior.family(slot.family)
     sources = ('hook',) if spec is not None else ('s1', 's2') if slot.family == 'plain' else ('s2',)
@@ -351,4 +349,3 @@ def _generate(seed: int, slot: Slot, spec: Optional[FamilySpec], real_sources: U
     if spec.generator == 'real':
         return real_world(seed, slot.stream_index, spec, real_sources)
     return record_world(seed, slot.stream_index, spec)
-

@@ -1,6 +1,6 @@
 # Evaluation protocol
 
-This document states how the [ProofPFN benchmark](README.md) ranks a graph. The reference runs used these rules.
+See the [ProofPFN guide](../../docs/proofpfn.md#zero-shot-evaluation) for commands, data and checkpoint formats.
 
 ## Graph
 
@@ -13,10 +13,8 @@ This document states how the [ProofPFN benchmark](README.md) ranks a graph. The 
 | filter | every fact of train, valid and test (unsampled test facts included), except the target | `data.known_sets` |
 | query groups | `(head direction, relation, anchor)` with its test members in index order, stably sorted by relation | `data.query_groups` |
 
-dicee's `KG` is not used for loading: its pandas reader turns tokens such as `NA` and `null` into missing values and
-merges distinct entities (`tests/test_data.py`). The command `python -m dicee ... --eval_model test` also stops on a
-graph with an empty valid.txt, which 26 of the 54 graphs of the standard suite have. On graphs that it reads, its
-evaluator with `--eval_tie_policy pessimistic` gives the ranks of this benchmark.
+The benchmark reader preserves literal entity names such as `NA` and `null` and accepts an empty `valid.txt`.
+Use `--eval_tie_policy pessimistic` to match its tie handling in the DICE evaluator.
 
 ## Scores and ranks
 
@@ -34,9 +32,9 @@ evaluator with `--eval_tie_policy pessimistic` gives the ranks of this benchmark
 The walk count of a graph is `2^round(log2(128 x HM(|V| / 24038, |E| / 181511.3)))`, clamped to 16..512, with `|V|` and
 `|E|` the distinct entities and distinct triples of train.txt and HM the harmonic mean. The 54 graphs of the standard
 suite take the walk count and the passes of the official script `scripts/entity_zeroshot.sh`. Other graphs take the
-rule's walk count and 16 passes up to 128 walks, 4 passes for 256 and 2 for 512. The sampling seed is 42. The passes of
-one query form one microbatch of the walk sampler (`--flock-passes-in-sequence` runs them one after another: the same
-law, other walks). `check` prints the setting of each graph, and a result file records it as `flock_setting`.
+rule's walk count and 16 passes up to 128 walks, 4 passes for 256 and 2 for 512. The sampling seed is 42.
+By default all passes for a query run in one microbatch. `--flock-passes-in-sequence` samples different walks.
+`check` prints each graph's settings and the result file records them under `flock_setting`.
 
 ## Worlds of the prior
 
@@ -46,5 +44,3 @@ law, other walks). `check` prints the setting of each graph, and a result file r
 | scores | every model scores every query of a world (tasks sorted by name, tail then head queries, in chunks of 2) over all entities, through the training-mode path of pretraining | `prior.reciprocal_ranks` |
 | rank | among all entities, with the query's other true answers in the world's truth and the anchor removed, ties at their mean rank; the answer stays a candidate also when it is the anchor of its query (a self-loop fact) | `prior.banned_candidates`, `data.rank_of` |
 | metric | per world the mean reciprocal rank; per model name and family the mean over the seeds of the mean over the worlds | `prior.evaluate` |
-
-The rank of this command is on purpose not the pessimistic rank of the evaluation on graphs.

@@ -1,22 +1,8 @@
-"""Graph loading and query structure of the ProofPFN benchmark, by the rules of the research evaluation.
+"""Load graph splits, select test rows and group queries for zero-shot evaluation.
 
-- Loading (``load_graph``): the graph's files are hash-checked against its manifest entry first. Entities and
-  relations get the ids of their sorted names over train, valid and test; the triples of each split keep their file
-  order, duplicates included (``inductive-benchmark-v1-runtime/ib_eval.load_dataset``). A line holds three
-  whitespace-separated names.
-- Test sample (``ranked_positions``): with the ``first-1000`` rule, a test split of at most 1,000 rows is ranked whole;
-  a larger one is sampled once: the first occurrence of every distinct test fact in file order is the pool, then
-  ``sorted(random.Random(0).sample(pool, 1000))`` (``allgraph-v1/ag_eval.sample_positions``). The ``all`` rule ranks
-  every row. A row's ``index`` is its position in ``test.txt``; unsampled test facts stay in the filter.
-- Filter (``known_sets``): every known fact of train, valid and test, per (relation, anchor) and direction.
-- Query groups (``query_groups``): (head direction, relation, anchor) with its test members in index order, stably
-  sorted by relation (``lockbox-v5-runtime/lb5_eval.query_groups``).
-- Mean-tie rank (``rank_of``): the rank of the evaluation on worlds of the prior (``prior``), with the banned candidates
-  excluded and ties at their mean rank (``realsrc-v1/xrel/xr_diag.rank_of``), on purpose not the pessimistic rank of the
-  evaluation on graphs.
-
-dicee's ``KG`` is not used: its pandas reader turns tokens such as ``NA`` and ``null`` into missing values, which
-merges distinct entities (``tests/test_data.py`` shows it); the research loader keeps every token.
+Read names literally so that tokens such as ``NA`` and ``null`` remain distinct entities.
+Filtering uses all known facts, including test rows outside the sample. Graph evaluation uses
+pessimistic ranks. The separate evaluation on synthetic worlds averages ties with ``rank_of``.
 """
 import random
 from collections import OrderedDict, defaultdict
@@ -89,7 +75,7 @@ def read_triples(path: PathLike) -> list[tuple[str, str, str]]:
 
 
 def read_graph(folder: PathLike, hashes: Optional[dict[str, str]] = None) -> GraphData:
-    """Load a graph folder by the research rules (sorted ids over all splits, triples in file order).
+    """Assign sorted IDs across all splits and preserve the order of triples within each split.
 
     Args:
         folder: The folder with train.txt, valid.txt and test.txt.

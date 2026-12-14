@@ -51,7 +51,7 @@ ULTRA_LAYERS = 6
 class Variant:
     """One model variant: what it trains on, which model options it uses and what its target is.
 
-    Attributes:
+    Args:
         name: The variant name (a key of ``VARIANTS``, for example ``'PCUltra-S'``).
         prior: The prior.
         relation_weighting: ULTRA's ``ultra_relation_weighting``.

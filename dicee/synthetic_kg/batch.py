@@ -1,6 +1,6 @@
 """The world batch that a pretraining update reads, and its checks.
 
-A world is a mapping from task names to ``WorldBatch`` objects. The research worlds have two tasks, ``'rule'`` and
+A world is a mapping from task names to ``WorldBatch`` objects. The built-in generators produce two tasks, ``'rule'`` and
 ``'base'``, in this insertion order; an update visits the tasks in mapping order, so generators must keep it. Over
 all tasks a world has ``QUERIES`` query groups, ``HEAD_QUERIES`` of them head predictions.
 """
@@ -16,9 +16,9 @@ Triple = tuple[int, int, int]
 
 @dataclass(frozen=True, eq=False)
 class WorldBatch:
-    """One task of a world: its query groups and its graph (the fields of the research ``RecipeBatch`` that an update reads).
+    """One task of a world: its query groups and its graph.
 
-    Attributes:
+    Args:
         groups: Int64 ``[Q, 1 + negatives, 3]``; row 0 of a group is the true query fact, the others are its negatives
             (head negatives for a head query, tail negatives otherwise; all false in ``truth``).
         head_prediction: Bool ``[Q]``; ``True`` where the group asks for the head.
@@ -37,10 +37,10 @@ class WorldBatch:
 
 
 class World(NamedTuple):
-    """A generated world: its tasks in research order and the generator's metadata.
+    """A generated world: its tasks in insertion order and the generator's metadata.
 
-    Attributes:
-        batch: Task name to ``WorldBatch``, in the research task order.
+    Args:
+        batch: Task name to ``WorldBatch``, in update order.
         meta: JSON-safe metadata: ``family`` (the mixture family), ``program_slot`` and the generator's own fields,
             plus ``world_sizes(batch)``.
     """
@@ -50,7 +50,7 @@ class World(NamedTuple):
 
 
 def check_batch(batch: Mapping[str, WorldBatch]) -> None:
-    """Refuse a world that an update must not train on (the research ``check_batches``, plus layout checks).
+    """Validate task layouts and query counts before training.
 
     Every query fact is true and outside the context, the context is true, no negative is true; over all tasks there
     are ``QUERIES`` groups and ``HEAD_QUERIES`` head predictions.
@@ -85,7 +85,7 @@ def check_batch(batch: Mapping[str, WorldBatch]) -> None:
 
 
 def world_sizes(batch: Mapping[str, WorldBatch]) -> dict[str, int]:
-    """The largest entity count and context size over the tasks (the research ``op_worlds.sizes``).
+    """The largest entity count and context size over the tasks.
 
     Args:
         batch: Task name to ``WorldBatch``.

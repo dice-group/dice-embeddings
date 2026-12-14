@@ -1,13 +1,10 @@
-"""Fixtures of the ProofPFN tests in ``tests/`` and ``benchmarks/proofpfn/tests/``: the regression pins and test checkpoints.
+"""Shared ProofPFN regression values and test checkpoints.
 
-``tests/fixtures/proofpfn/pins.json`` holds values that the package computes itself (its README lists them). ``pins()``
-reads it. ``python -m tests.proofpfn_fixtures --write-pins`` computes the worlds, orders, mixtures and initial weights
-again and writes the file; the other sections (first training updates, the held-out slots of the evaluation on worlds
-of the prior, the gate graphs) are kept as they are. Write the pins again only for an intended change of the worlds, and
-say so in the commit: the pins are what keeps the worlds of the reference runs fixed.
+``python -m tests.proofpfn_fixtures --write-pins`` regenerates worlds, orders, mixtures and initial weights in
+``tests/fixtures/proofpfn/pins.json``. Set ``PROOFPFN_REAL_SOURCES`` for real subgraphs. Review changes to these
+values when modifying the prior. Training updates, held-out slots and graph fixtures are kept unchanged.
 
-The pinned training updates are bitwise in their recorded environment only: torch 2.5.1 with AVX-512 CPU kernels and 2
-threads. ``require_training_pin_environment`` skips these tests elsewhere.
+Bitwise training checks require PyTorch 2.5.1, AVX-512 CPU kernels and two threads.
 """
 import hashlib
 import json

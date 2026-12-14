@@ -1,13 +1,13 @@
-"""The record families: worlds of subjects and their attribute values, read as facts (``prior-fix-v1-runtime``).
+"""Generate worlds of records, attributes, references and lists.
 
-- categorical2 (``pf_prior2f``): subjects of 2 to 8 types in latent groups; attribute relations subject -> value carried
+- categorical2: subjects of 2 to 8 types in latent groups; attribute relations subject -> value carried
   by some groups of a type, with reused Zipf-popular values; a subject takes its group's value with a reliability, or
   values of its group's set for multi-valued attributes; identity attributes, twin relations, homophilous links.
-- attr2 (``pf_attr2``): categorical2's world with one world-level strength for every fidelity (null worlds have none)
+- attr2: categorical2's world with one world-level strength for every fidelity (null worlds have none)
   and an optional value chain, drawn by a second generator so that every other draw is categorical2's.
-- rec1 (``pf_rec1``): relational tables of rows in latent taxonomies; key and property columns read the taxonomy at
+- rec1: relational tables of rows in latent taxonomies; key and property columns read the taxonomy at
   one level; value chains, references between tables and inherited columns; null, weak and strong worlds.
-- list1 (``pf_list1``): anchors with lists of items from latent communities, hub items, item and anchor attributes and
+- list1: anchors with lists of items from latent communities, hub items, item and anchor attributes and
   item links; null, weak and strong worlds.
 
 Each world takes the task layout of the legacy template of its stream index and samples its queries and negatives
@@ -80,7 +80,7 @@ class _Relations:
 
 
 def categorical_world(rng: np.random.Generator, P: dict[str, Any], frng: Optional[np.random.Generator] = None) -> LatentWorld:
-    """The latent world of categorical2 (``pf_prior2f.latent_world``), or with ``frng`` of attr2 (``pf_attr2.latent_world``).
+    """The latent world of categorical2, or with ``frng`` of attr2.
 
     Args:
         rng: The world generator.
@@ -229,7 +229,7 @@ def categorical_world(rng: np.random.Generator, P: dict[str, Any], frng: Optiona
 
 def _taxonomy(rng: np.random.Generator, n: int, P: dict[str, Any]) -> tuple[list[np.ndarray], list[int], list[np.ndarray]]:
     """A taxonomy of depth 1 to 3 over ``n`` rows: the cluster of every row per level (level 0 the coarsest), the
-    cluster counts, and the parent of every cluster of level ``l`` at ``parents[l - 1]`` (``pf_rec1.taxonomy``)."""
+    cluster counts, and the parent of every cluster of level ``l`` at ``parents[l - 1]``."""
     depth = int(rng.integers(P['depth'][0], P['depth'][1] + 1))
     cap = max(2, n // 4)
     counts = [int(min(cap, max(2, round(_lu(rng, *P['top'])))))]
@@ -248,7 +248,7 @@ def _taxonomy(rng: np.random.Generator, n: int, P: dict[str, Any]) -> tuple[list
 
 
 def rec1_world(rng: np.random.Generator, P: dict[str, Any]) -> LatentWorld:
-    """The latent world of rec1 (``pf_rec1.latent_world``): tables, columns, chains, references and inherited columns.
+    """The latent world of rec1: tables, columns, chains, references and inherited columns.
 
     Args:
         rng: The world generator.
@@ -393,7 +393,7 @@ def _pick(cdf_rows: np.ndarray, u: np.ndarray) -> np.ndarray:
 
 
 def list_world(rng: np.random.Generator, P: dict[str, Any]) -> LatentWorld:
-    """The latent world of list1 (``pf_list1.latent_world``): anchors, item lists from communities, hubs, attributes and links.
+    """The latent world of list1: anchors, item lists from communities, hubs, attributes and links.
 
     Args:
         rng: The world generator.
@@ -477,7 +477,7 @@ def list_world(rng: np.random.Generator, P: dict[str, Any]) -> LatentWorld:
     anchors = np.arange(na)
 
     expected = 0.0
-    for sp in specs:   # a plain float loop: Python 3.12's sum() adds with compensation, the research Python did not
+    for sp in specs:   # Keep left-to-right addition across Python versions.
         expected += na * sp[2]
     scale = min(1.0, 0.9 * P['max_facts'] / max(expected, 1.0))
     rhos = []
@@ -581,7 +581,7 @@ def list_world(rng: np.random.Generator, P: dict[str, Any]) -> LatentWorld:
 
 
 def record_world(seed: int, index: int, spec: 'FamilySpec') -> tuple[dict[str, WorldBatch], dict[str, Any]]:
-    """The world of a record family at stream index ``index`` (``pf_*.sample``; ``s5_null`` with the null).
+    """The world of a record family at stream index ``index``.
 
     Args:
         seed: The run seed.
@@ -590,7 +590,7 @@ def record_world(seed: int, index: int, spec: 'FamilySpec') -> tuple[dict[str, W
             ``null_swap_budget`` asks for the structural null.
 
     Returns:
-        The batch and its metadata (the research keys and order, without the null's timing).
+        The batch and its metadata.
     """
     P = record_params(spec.generator, spec.overrides)
     layout = template(seed, index)

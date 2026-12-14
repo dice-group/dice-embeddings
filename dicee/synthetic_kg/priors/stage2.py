@@ -1,4 +1,4 @@
-"""The stage-2 worlds: statistical (``st_prior``) and structured (``sw_prior``) worlds and the stage-2 plain worlds.
+"""Generate statistical, structured and plain worlds in the second stage.
 
 A stage-2 index ``i`` (from ``STAGE2_OFFSET``) is statistical with probability ``STATISTICAL_SHARE``, else structured
 with probability ``STRUCTURED_SHARE``, else plain (``streams.stage2_family``). Every stage-2 world starts from the
@@ -27,7 +27,7 @@ from ..streams import is_statistical, is_structured, statistical_stream, structu
 from .legacy import Template, template
 
 ATTRIBUTE_QUERIES, SELF_QUERIES = 4, 2
-"""Base queries of a structured world that ask for attribute facts and self facts (``sw_prior``)."""
+"""Base queries of a structured world that ask for attribute facts and self facts."""
 
 
 def query_world(layout: Template, facts: Sequence[Triple], domains: Sequence[Iterable[int]], ranges: Sequence[Iterable[int]], n: int,
@@ -35,8 +35,7 @@ def query_world(layout: Template, facts: Sequence[Triple], domains: Sequence[Ite
                 fill: bool = False, permute: bool = True) -> tuple[dict[str, WorldBatch], int]:
     """A world's batch in the task layout of ``layout``: a random share of the facts observed, the queries uniform over
     the hidden facts, 256 negatives from the relation's domain (head queries) or range (tail queries) and 256 from all
-    entities, all false (``st_prior.statistical``; ``pf_prior2f.build`` with ``cap``; ``rw_prior.real_world`` with
-    ``fill`` and without ``permute``).
+    entities. All negatives are false in the generated world.
 
     Args:
         layout: The legacy template: task names, query counts and head/tail pattern.
@@ -100,7 +99,7 @@ def query_world(layout: Template, facts: Sequence[Triple], domains: Sequence[Ite
 # ----------------------------------------------------------------------------------------------- statistical worlds
 
 def _similarity_world(rng: np.random.Generator) -> tuple[int, int, list[Triple], list[np.ndarray], list[np.ndarray]]:
-    """Facts from latent similarity (``st_prior.latent_world``): 400 to 5,000 entities in 4 to 30 clusters with d = 16
+    """Facts from latent similarity: 400 to 5,000 entities in 4 to 30 clusters with d = 16
     vectors and a popularity bias; per relation, heads of random domain clusters pick 1 + Poisson(lam) tails of random
     range clusters by softmax((<e_h, w_r, e_t> / 4 + beta * b_t) / tau).
 
@@ -142,7 +141,7 @@ def _similarity_world(rng: np.random.Generator) -> tuple[int, int, list[Triple],
 
 
 def statistical(seed: int, index: int) -> tuple[dict[str, WorldBatch], dict[str, Any]]:
-    """A statistical world (``st_prior.statistical``): a similarity world, 70 to 90 % observed, in the layout of the
+    """A statistical world: a similarity world, 70 to 90 % observed, in the layout of the
     index's legacy template.
 
     Args:
@@ -165,7 +164,7 @@ def statistical(seed: int, index: int) -> tuple[dict[str, WorldBatch], dict[str,
 
 def _attribute_block(n0: int, original: np.ndarray, rng: np.random.Generator) -> tuple[int, list, list, dict, np.ndarray]:
     """Subjects in latent clusters with 2 to 6 attribute relations and 1 to 3 homophilous link relations; up to half of
-    the original entities hold attributes too (``sw_prior.attribute_block``).
+    the original entities hold attributes too.
 
     Returns:
         The number of new entities, the relation kinds, the facts ``(head, kind, tail)``, the value entities of each
@@ -219,7 +218,7 @@ def _attribute_block(n0: int, original: np.ndarray, rng: np.random.Generator) ->
 
 
 def _self_relations(pools: list[np.ndarray], rng: np.random.Generator) -> tuple[list, list]:
-    """1 or 2 relations where many entities of one pool relate to themselves, plus a few other edges (``sw_prior.self_relations``)."""
+    """1 or 2 relations where many entities of one pool relate to themselves, plus a few other edges."""
     facts, kinds = [], []
     for s in range(int(rng.integers(1, 3))):
         pool = pools[int(rng.integers(len(pools)))]
@@ -237,7 +236,7 @@ def _self_relations(pools: list[np.ndarray], rng: np.random.Generator) -> tuple[
 
 
 def _background_block(n0: int, original: np.ndarray, context_size: int, rng: np.random.Generator) -> tuple[int, list, list]:
-    """A many-relation background of LogUniform(1, 6) times the context, on the original and new entities (``sw_prior.background``)."""
+    """A many-relation background of LogUniform(1, 6) times the context, on the original and new entities."""
     factor = float(np.exp(rng.uniform(0.0, np.log(6.0))))
     budget = int((factor - 1.0) * context_size / 0.7)
     if budget < 100:
@@ -264,7 +263,7 @@ def _background_block(n0: int, original: np.ndarray, context_size: int, rng: np.
 
 def structured(seed: int, index: int) -> tuple[dict[str, WorldBatch], dict[str, Any]]:
     """A structured world on the index's legacy template, or the template itself where the index's hash says plain
-    (``sw_prior.structured``).
+   .
 
     Args:
         seed: The run seed.
@@ -354,7 +353,7 @@ def structured(seed: int, index: int) -> tuple[dict[str, WorldBatch], dict[str, 
 
 
 def stage2_world(seed: int, index: int) -> tuple[dict[str, WorldBatch], dict[str, Any]]:
-    """The world of a stage-2 index (``st_prior.structured``): statistical, structured or plain by its hashes.
+    """The world of a stage-2 index: statistical, structured or plain by its hashes.
 
     Args:
         seed: The run seed.

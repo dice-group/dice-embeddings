@@ -59,20 +59,15 @@ official implementation.
 
 ## Relation-graph options
 
-Two options extend ULTRA's relation graph. Their defaults give official ULTRA.
+The defaults preserve the original ULTRA architecture. Checkpoints that record these options in `model_config` require matching settings.
 
-| Option | Values | Effect |
+| Option | Default | Other settings |
 |---|---|---|
-| `--ultra_relation_weighting` | `binary` (default), `normalized` | `normalized` scales every relation-graph message by the normalized incidence count of its edge |
-| `--ultra_pair_channels` | `off` (default), `on`, `self` | `on` adds two edge types for the entity pairs that two relations share, in the same and in the reverse orientation. The six relation tables get 6 rows. `self` moves the self-links `(x, r, x)` out of these two edge types into a third edge type, and the tables get 7 rows. Both require `normalized` |
+| `--ultra_relation_weighting` | `binary` | `normalized` scales messages by normalized incidence counts. |
+| `--ultra_pair_channels` | `off` | `on` adds channels for shared entity pairs in the same and reverse directions. `self` adds a separate channel for self-links. Both require normalized weighting. |
 
-The options are not part of the state dictionary. A checkpoint that records them in its `model_config` loads only into a
-model with the same options. For example, a PCUltra checkpoint of [ProofPFN](proofpfn.md) loads with
-`--ultra_checkpoint export-24000-ema.pt --ultra_relation_weighting normalized --ultra_pair_channels on`.
-
-`--model PCUltra` is ULTRA with both options on, as a model of its own. It takes the same checkpoint with
-`--ultra_checkpoint` alone, and it computes the relation graph and the inference of the relation model with sparse
-products ([PCUltra](proofpfn.md#pcultra)).
+[PCUltra](proofpfn.md#pcultra) uses `normalized` and `on` with sparse inference.
+Use `--model ULTRA` to choose other settings.
 
 For direct model use, import `ULTRA` from `dicee.models`, load weights with
 `load_pretrained(path)`, and attach indexed training triples with `set_graph(...)`.

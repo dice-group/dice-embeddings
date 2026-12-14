@@ -1,8 +1,7 @@
-"""Digests that pin worlds, weights and files, by the rules of the ProofPFN golden references.
+"""SHA-256 digests of worlds, model weights and files.
 
-``tensor_digest`` is the research ``weights_digest``: for each key in sorted order, the key (UTF-8), then
-``str((tuple(shape), dtype))`` (UTF-8), then the raw bytes of the contiguous CPU tensor. ``json_sha256`` is the JSON
-digest. All digests are hex SHA-256.
+``tensor_digest`` hashes keys in sorted order. Each key is followed by the tensor shape, dtype
+and raw bytes of the contiguous CPU tensor.
 """
 import hashlib
 import json
@@ -13,7 +12,7 @@ import torch
 
 
 def tensor_digest(tensors: Mapping[str, torch.Tensor]) -> str:
-    """SHA-256 of a mapping of named tensors (the research ``weights_digest``).
+    """SHA-256 of a mapping of named tensors.
 
     Args:
         tensors: Named tensors, for example a state dictionary.

@@ -1,21 +1,7 @@
-"""Worker preparation: a world becomes the tensors of one pretraining update.
+"""Prepare graph tensors, query facts and training targets for one update on the CPU.
 
-``prepare_world`` derives, on the CPU and for every task of a world (in the world's task order), what an update reads
-from the task's graph and queries alone, so that a worker process can do it while the model trains:
-
-- the graph: ``GraphKGE.internal_graph`` of the task's context (sorted unique triples with technical inverses, the
-  relation id map; every relation of a world is direct);
-- the relation graph of the variant's ULTRA options (``ultra.relation_graph``): edge types 0 to 3, then 4 and 5 with pair
-  channels, with float64 weights for count weighting;
-- the query facts (row 0 of each query group) and the head/tail pattern;
-- ``soft``: per query the RB-W target, uniform over the anchor's true answers in the query direction that are not in
-  the context (``rbw_answers``);
-- ``context_mask``: per query the answers in the context (``context_answers``), which the loss masks out.
-
-Tasks with the same context and sizes share one graph. This is the research worker's preparation
-(``statworlds-scale-v1-runtime/fast_pipeline.prepare_world`` with mode ``'rbce'``, targets from
-``proofpfn-runtime/pp_mix``) without the observed-path features and role tables, which fed only adapters that stayed
-at zero output.
+Tasks with identical contexts and vocabulary sizes share a graph. Each query assigns uniform
+probability to true answers outside the context. The loss masks out answers in the context.
 """
 from collections import defaultdict
 from dataclasses import dataclass
@@ -34,7 +20,7 @@ from .priors import PriorConfig, Slot, world
 class PreparedGraph:
     """The graph of a task with its relation graph, as ``ULTRA.set_graph`` would build it (CPU tensors).
 
-    Attributes:
+    Args:
         graph_triples: Sorted unique internal triples with technical inverses, int64 ``[E, 3]``.
         relation_id_map: Internal id of every relation, int64 ``[num_relations]`` (the identity).
         num_entities: Entity count of the world.
@@ -64,7 +50,7 @@ class PreparedGraph:
 class PreparedTask:
     """The queries of one task with their targets, and the task's graph.
 
-    Attributes:
+    Args:
         graph: The task's graph.
         queries: The true query facts (row 0 of each group), int64 ``[Q, 3]``.
         head_prediction: Bool ``[Q]``; ``True`` where the query asks for the head.
@@ -83,7 +69,7 @@ class PreparedTask:
 class PreparedWorld:
     """The tensors of one update: the prepared tasks of a world in the world's task order.
 
-    Attributes:
+    Args:
         slot: The order slot of the world.
         tasks: Task name to prepared task; the relation graphs record their ULTRA options.
         meta: The world's metadata (``World.meta``).

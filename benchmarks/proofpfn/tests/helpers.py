@@ -1,7 +1,7 @@
-"""Fixtures and test inputs of the ProofPFN benchmark tests.
+"""Small graphs and manifests for benchmark tests.
 
-Small fixtures are in ``fixtures/`` (see its README). The regression pins of the gate graphs and of the evaluation on
-worlds of the prior are in ``tests/fixtures/proofpfn/pins.json`` (``tests.proofpfn_fixtures.pins``).
+``gate.json`` fixes the three test graphs. ``sample_positions.json`` fixes the deterministic test samples.
+Query order, graph statistics and world orders use the shared ProofPFN fixtures.
 """
 import json
 from pathlib import Path

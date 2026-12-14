@@ -1,4 +1,4 @@
-"""The structural null of PCUltra-N: degree-preserving edge swaps of a record world's complete truth (``s5_swap``, v2).
+"""The structural null of PCUltra-N: degree-preserving edge swaps of a record world's complete truth.
 
 The swaps act between the latent world and its observation (``FamilySpec.null_swap_budget``); the observation, query
 and negative draws keep their own streams, so a null world has the intact world's observed share and hidden count.
@@ -142,7 +142,7 @@ def swap_truth(facts: np.ndarray, domains: Sequence[np.ndarray], ranges: Sequenc
         budget: Accepted swaps per fact (per pair in a symmetric relation).
 
     Returns:
-        The new facts (sorted unique, the same count) and the summary that the research added to the world's metadata
+        The rewired facts in sorted order and the swap statistics
         (``swap_version``, ``swap_budget``, ``swap_moved_share``, ``swap_accepted_per_fact``, ``swap_reached_share``).
 
     Raises:

@@ -23,7 +23,7 @@ def test_ids_are_sorted_names_and_rows_keep_file_order(tmp_path):
 
 
 def test_dicee_kg_reads_other_ids(tmp_path):
-    """dicee's pandas reader turns NA and null into missing values; the research loader keeps both entities."""
+    """dicee's pandas reader turns NA and null into missing values; the benchmark preserves both names."""
     from dicee.knowledge_graph import KG
     folder = write_graph(tmp_path / 'g', ['NA\tr1\tb', 'b\tr2\tnull', 'c\tr1\tNA'], ['c\tr2\tb'], ['NA\tr2\tc'])
     kg = KG(dataset_dir=str(folder), backend='pandas', separator=r'\s+', eval_model='train_val_test', training_technique='KvsAll',

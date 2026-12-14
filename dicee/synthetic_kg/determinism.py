@@ -1,9 +1,6 @@
-"""Deterministic execution for pretraining and evaluation, as the research runs used it.
+"""Deterministic execution for pretraining and evaluation.
 
-CUDA results of the graph models differ between two calls unless deterministic algorithms are on, and deterministic
-cuBLAS needs ``CUBLAS_WORKSPACE_CONFIG=:4096:8`` (or ``:16:8``) in the environment before CUDA starts. The command lines
-set it with ``cublas_workspace``; ``require_cublas_workspace`` checks it. CPU results depend on the torch thread count:
-the research runs used ``THREADS``.
+Set ``CUBLAS_WORKSPACE_CONFIG`` before CUDA starts. CPU reductions depend on the PyTorch thread count.
 """
 import os
 from contextlib import contextmanager
@@ -17,7 +14,7 @@ CUBLAS_WORKSPACES = (':4096:8', ':16:8')
 CUBLAS_HINT = 'set CUBLAS_WORKSPACE_CONFIG=:4096:8 before CUDA starts for deterministic CUDA execution'
 
 THREADS = 2
-"""The torch thread count of the research runs on the CPU, in training and in evaluation."""
+"""CPU thread count for training and evaluation."""
 
 
 @contextmanager

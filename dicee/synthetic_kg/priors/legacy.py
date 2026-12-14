@@ -1,24 +1,12 @@
-"""The legacy plain generator: the worlds of the ``plain`` family and the template of every other family.
+"""Generate plain rule worlds and the task template used by all world families.
 
-Stream index ``x`` of the prior has the legacy world ``confirm_common.samples(seed, 300,000 + x)['new']`` of the research
-code. Through its wrapper chain that is legacy position ``p = 350,000 + x`` (``program``) and sampler index
-``i = 362,000 + x`` (``aa_common.batches`` and below). By hashes of these indices the world is
+Stream index ``x`` maps to position ``350,000 + x`` and sampler index ``362,000 + x``.
+Each block of ten indices contains two control worlds. Of the eight rule worlds,
+two use pair-affinity rewiring and four receive new rule programs.
 
-- a control world (one index in five, ``joint-scaling common.source_arm``): ``factorial.control_world``;
-- otherwise a sparse rule world (joint-worlds-v2 ``worlds.generate``), rewired by pair affinities in two of the eight
-  rule worlds of a block of ten (``pair_batches``), and given new rule programs in four of them (``program``).
-
-The two tasks of the batch sample 15 rule targets and 15 base targets with 512 negatives each (``training.make_batches``,
-``pair_batches.from_world``, ``program.make_batch_values``), and a targeted observation mask removes the observed answers
-of up to three frequent anchors per task (``oc_prior``, arm ``targeted``). Every family keeps from this template its
-task names and order, the head and tail pattern of each task, the program-slot flag and its RecipeBatch provenance
-(``Template.recipe_batch``). The research also stored a fingerprint of the world
-record in each batch (``world_sha256``); no update reads it and no draw depends on it, so the port omits it.
-
-The generator reads four values of the research recipe (``aa_common.cfg``; see ``recipe``): the run seed,
-``QUERIES``, ``NEGATIVES`` and the world sizes ``WORLD``. The research rebuilt the same worlds in several
-layers; they are built once here, and the batches of worlds that a later layer replaces are not sampled, only their
-target pools are checked (the one way they could fail).
+The template keeps 15 rule targets and 15 base targets with 512 negatives each.
+A targeted mask hides observed answers for up to three frequent anchors per task.
+The task order, query directions and sampling metadata are shared across families.
 """
 import random
 from bisect import bisect_left
@@ -38,7 +26,7 @@ POSITION_OFFSET = 50_000
 """``confirm_common.OFFSET``: legacy position = ``LEGACY_OFFSET + stream index + POSITION_OFFSET``."""
 
 SAMPLER_OFFSET = 12_000
-"""``aa_common.OFFSET``: sampler index = legacy position + ``SAMPLER_OFFSET``."""
+"""Sampler index = legacy position + ``SAMPLER_OFFSET``."""
 
 SCHEDULE_FORK = 250
 """``joint-scaling common.FORK``: the first sampler index of the source schedule."""
@@ -59,7 +47,7 @@ MAX_ANCHORS, MAX_REMOVAL_FRACTION, MIN_ROLE_COUNT, ROLE_QUANTILE = 3, .20, 2, .7
 class RuleWorld:
     """A typed rule world with exact truth and an independent observation (joint-worlds-v2 ``World``, profile ``sparse``).
 
-    Attributes:
+    Args:
         seed: The world's own seed; it seeds the streams of the later layers.
         n: Entity count.
         nr: Relation count.
@@ -289,8 +277,7 @@ def _pools(world: RuleWorld) -> dict[str, list[Triple]]:
 
 
 def _check_pools(world: RuleWorld) -> None:
-    """Refuse a rule world with fewer observed targets than the batch size in a task (the research's only failure of
-    the batches of a world that a later layer replaces).
+    """Require enough observed targets to sample a full batch for each task.
 
     Raises:
         ValueError: For a short pool.
@@ -391,10 +378,9 @@ def _targeted_context(batch: LegacyBatch) -> frozenset[Triple]:
 class Template:
     """The legacy plain world of a stream index.
 
-    Attributes:
+    Args:
         batch: ``'rule'`` and ``'base'`` with 15 query groups each, as an update reads them.
-        recipe_batch: Per task the research RecipeBatch fields that no update reads: ``sampling_seed`` (the seed of the
-            task's query sample) and ``requested_positives``.
+        recipe_batch: Sampling seed and requested positive count for each task.
         program_slot: Whether the world has new rule programs.
     """
 

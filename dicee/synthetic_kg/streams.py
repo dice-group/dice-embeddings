@@ -1,9 +1,7 @@
-"""Seeded streams of the synthetic prior, with the exact version strings of the research code.
+"""Seeded random streams for graph generation, model initialization and training.
 
-A stream maps a text key to an integer: the first 8 bytes of the key's SHA-256, big-endian, unless its function says
-otherwise. The version strings are part of the keys. They name the research generators and must not change, because
-they fix the world order, the worlds and the initial weights of every run. Each stream kind has one function here;
-generators never hash keys themselves.
+Version strings form part of the hash keys. Changing a string can change the world order, graph
+contents or initial weights. The default seed is the first eight bytes of SHA-256 in big-endian order.
 """
 import hashlib
 from typing import Literal
@@ -11,16 +9,16 @@ from typing import Literal
 from .recipe import STATISTICAL_SHARE, STRUCTURED_SHARE
 
 MIXTURE_VERSION = 'prior-fix-v1'
-"""``pt_common.VERSION``: the family draw of every update."""
+"""The family draw of every update."""
 
 CAPACITY_VERSION = 'capacity-prior-v1'
-"""``cp_prior.VERSION``: the capacity-prior streams, among them the initial weights."""
+"""The capacity-prior streams, among them the initial weights."""
 
 STATISTICAL_VERSION = 'statworlds-v1'
-"""``st_prior.VERSION``: statistical stage-2 worlds and the stage-2 routing."""
+"""Statistical stage-2 worlds and the stage-2 routing."""
 
 STRUCTURED_VERSION = 'structured-worlds-v1'
-"""``sw_prior.VERSION``: structured stage-2 worlds and the stage-2 routing."""
+"""Structured stage-2 worlds and the stage-2 routing."""
 
 
 def sha256_int(key: str, byteorder: Literal['big', 'little'] = 'big') -> int:
@@ -40,7 +38,7 @@ def world_stream(version: str, seed: int, index: int, name: str) -> int:
     """The per-world stream ``'<version>:<seed>:<index>:<name>'`` of a world generator.
 
     Args:
-        version: The generator's research version string.
+        version: The generator's version string.
         seed: The run seed.
         index: The world's stream index.
         name: The purpose of the stream inside the generator.
@@ -54,7 +52,7 @@ def world_stream(version: str, seed: int, index: int, name: str) -> int:
 # ----------------------------------------------------------------------------------------------- world order
 
 def mixture_draw(seed: int, order_name: str, index: int) -> float:
-    """The uniform number in ``[0, 1)`` that picks the family of update ``index`` (``pt_common.draw``).
+    """The uniform number in ``[0, 1)`` that picks the family of update ``index``.
 
     Args:
         seed: The run seed.
@@ -70,7 +68,7 @@ def mixture_draw(seed: int, order_name: str, index: int) -> float:
 # ----------------------------------------------------------------------------------------------- initial weights
 
 def capacity_stream(seed: int, name: str) -> int:
-    """The capacity-prior stream ``'capacity-prior-v1:<seed>:<name>'`` (``cp_prior.stream``).
+    """The capacity-prior stream ``'capacity-prior-v1:<seed>:<name>'``.
 
     Args:
         seed: The run seed.
@@ -83,11 +81,11 @@ def capacity_stream(seed: int, name: str) -> int:
 
 
 HARD_TARGET_VERSION = 'pt_hard'
-"""``pt_hard``: the answer that the hard target of PCUltra-HT draws for each query of an update."""
+"""The answer that the hard target of PCUltra-HT draws for each query of an update."""
 
 
 def hard_target_seed(seed: int, update: int) -> int:
-    """The seed of the CPU generator that draws the hard targets of one update (``pt_hard.generator``).
+    """The seed of the CPU generator that draws the hard targets of one update.
 
     Args:
         seed: The run seed.
@@ -100,8 +98,7 @@ def hard_target_seed(seed: int, update: int) -> int:
 
 
 def initial_seed(seed: int) -> int:
-    """The ``torch.manual_seed`` value of a run's initial weights (``cp_common.create`` with the width tag ``d64`` of
-    every variant).
+    """The PyTorch seed for the initial weights of all 64-dimensional variants.
 
     Args:
         seed: The run seed.
@@ -115,7 +112,7 @@ def initial_seed(seed: int) -> int:
 # ----------------------------------------------------------------------------------------------- stage-2 routing
 
 def statistical_stream(seed: int, index: int, name: str) -> int:
-    """A stream of the statistical generator (``st_prior.stream``).
+    """A stream of the statistical generator.
 
     Args:
         seed: The run seed.
@@ -129,7 +126,7 @@ def statistical_stream(seed: int, index: int, name: str) -> int:
 
 
 def structured_stream(seed: int, index: int, name: str) -> int:
-    """A stream of the structured generator (``sw_prior.stream``).
+    """A stream of the structured generator.
 
     Args:
         seed: The run seed.
@@ -143,7 +140,7 @@ def structured_stream(seed: int, index: int, name: str) -> int:
 
 
 def is_statistical(seed: int, index: int) -> bool:
-    """Whether a stage-2 index is a statistical world (``st_prior.is_statistical``).
+    """Whether a stage-2 index is a statistical world.
 
     Args:
         seed: The run seed.
@@ -156,7 +153,7 @@ def is_statistical(seed: int, index: int) -> bool:
 
 
 def is_structured(seed: int, index: int) -> bool:
-    """Whether a non-statistical stage-2 index is a structured world (``sw_prior.is_structured``).
+    """Whether a non-statistical stage-2 index is a structured world.
 
     Args:
         seed: The run seed.
@@ -169,7 +166,7 @@ def is_structured(seed: int, index: int) -> bool:
 
 
 def stage2_family(seed: int, index: int) -> str:
-    """The family of a stage-2 index by the generators' own rule (``op_worlds.family`` for source ``'s2'``).
+    """The family of a stage-2 index.
 
     Args:
         seed: The run seed.
@@ -187,25 +184,25 @@ def stage2_family(seed: int, index: int) -> str:
 # The legacy generator has streams of three layouts, two of them with an 8-byte BLAKE2b digest.
 
 WORLD_FIRST_VERSION = 'world-first-v1'
-"""The prefix of ``world_first.stream`` (world-first version 1): the control worlds of the legacy generator."""
+"""Control worlds of the rule generator."""
 
 JOINT_WORLDS_STREAM_VERSION = 'joint-worlds-v1'
-"""``worlds.STREAM_VERSION`` of joint-worlds-v2: the rule worlds, their batches and the source schedule."""
+"""The rule worlds, their batches and the source schedule."""
 
 SOURCE_SCHEDULE_VERSION = 'joint-retention-v1'
-"""``joint-scaling common.SCHEDULE_VERSION``: which legacy indices are control worlds."""
+"""Which legacy indices are control worlds."""
 
 PAIR_SLOT_VERSION = 'pair-affinity-training-v1'
-"""``pair_batches.VERSION``: which rule worlds get the pair-affinity rewiring."""
+"""Which rule worlds get the pair-affinity rewiring."""
 
 OBSERVATION_MASK_VERSION = 'role-observation-v1'
-"""``oc_common.VERSION``: the targeted observation masks of the legacy batches."""
+"""The targeted observation masks of the legacy batches."""
 
 RULE_PROGRAM_VERSION = 'rule-program-v1'
-"""``program.VERSION``: which rule worlds get new rule programs, and the programs."""
+"""Which rule worlds get new rule programs, and the programs."""
 
 PAIR_AFFINITY_VERSION = 'pair-affinity-v1'
-"""``affinity.VERSION`` (pair-affinity-v2 runtime): the latent pair affinities and the rewiring."""
+"""The latent pair affinities and the rewiring."""
 
 
 def blake2b_int(key: str) -> int:
@@ -221,7 +218,7 @@ def blake2b_int(key: str) -> int:
 
 
 def world_first_stream(seed: int, name: str, value: object) -> int:
-    """A stream of the control worlds: ``'world-first-v1:<seed>:<name>:<value>'`` with BLAKE2b (``world_first.stream``).
+    """A stream of the control worlds: ``'world-first-v1:<seed>:<name>:<value>'`` with BLAKE2b.
 
     Args:
         seed: A run seed or a world's own seed.
@@ -235,7 +232,7 @@ def world_first_stream(seed: int, name: str, value: object) -> int:
 
 
 def joint_world_stream(seed: int, name: str) -> int:
-    """A stream of the rule worlds: ``'joint-worlds-v1:<seed>:<name>'`` with BLAKE2b (joint-worlds-v2 ``worlds.stream``).
+    """A stream of the rule worlds: ``'joint-worlds-v1:<seed>:<name>'`` with BLAKE2b.
 
     Args:
         seed: A run seed, a world seed or a batch's sampling seed.
@@ -248,7 +245,7 @@ def joint_world_stream(seed: int, name: str) -> int:
 
 
 def source_schedule_stream(seed: int, block: int) -> int:
-    """The shuffle of the source schedule's block of five legacy indices (``joint-scaling common.source_arm``).
+    """The shuffle of the source schedule's block of five legacy indices.
 
     Args:
         seed: The run seed.
@@ -261,7 +258,7 @@ def source_schedule_stream(seed: int, block: int) -> int:
 
 
 def pair_slot_stream(seed: int, index: int) -> int:
-    """The rank of a rule-world index among the candidates of the pair-affinity rewiring (``pair_batches.selected``).
+    """The rank of a rule-world index among the candidates of the pair-affinity rewiring.
 
     Args:
         seed: The run seed.
@@ -274,7 +271,7 @@ def pair_slot_stream(seed: int, index: int) -> int:
 
 
 def observation_mask_stream(sampling_seed: int) -> int:
-    """The anchor order of the targeted observation mask of a legacy batch (``oc_prior.masks``).
+    """The anchor order of the targeted observation mask of a legacy batch.
 
     Args:
         sampling_seed: The seed of the batch's query sample.
@@ -286,7 +283,7 @@ def observation_mask_stream(sampling_seed: int) -> int:
 
 
 def rule_program_stream(seed: int, name: str) -> int:
-    """A rule-program stream ``'rule-program-v1:<seed>:<name>'`` with SHA-256 (``program.seed_for``).
+    """A rule-program stream ``'rule-program-v1:<seed>:<name>'`` with SHA-256.
 
     Args:
         seed: A run seed or a world's own seed.
@@ -299,7 +296,7 @@ def rule_program_stream(seed: int, name: str) -> int:
 
 
 def pair_affinity_stream(seed: int, name: str) -> int:
-    """A pair-affinity stream ``'pair-affinity-v1:<seed>:<name>'`` with SHA-256 (``affinity.seed_for``).
+    """A pair-affinity stream ``'pair-affinity-v1:<seed>:<name>'`` with SHA-256.
 
     Args:
         seed: A world's own seed.
@@ -315,35 +312,35 @@ def pair_affinity_stream(seed: int, name: str) -> int:
 # The record families draw from world_stream with these versions.
 
 CATEGORICAL2_VERSION = 'prior-fix-v2f'
-"""``pf_prior2f.VERSION``: categorical2 worlds."""
+"""Categorical2 worlds."""
 
 ATTR2_VERSION = 'attr-v2'
-"""``pf_attr2.VERSION``: attr2 worlds."""
+"""Attr2 worlds."""
 
 REC1_VERSION = 'rec-v1'
-"""``pf_rec1.VERSION``: rec1 worlds."""
+"""Rec1 worlds."""
 
 LIST1_VERSION = 'list-v2'
-"""``pf_list1.VERSION``: list1 worlds."""
+"""List1 worlds."""
 
 
 # ----------------------------------------------------------------------------------------------- real worlds
 
 REAL_VERSION = 'realworlds-v1'
-"""``rw_prior.VERSION``: real subgraph worlds (through world_stream)."""
+"""Real subgraph worlds (through world_stream)."""
 
 
 # ----------------------------------------------------------------------------------------------- structural null
 
 NULL_VERSION = 'step5-null-v2'
-"""``s5_swap.VERSION``: the structural null; seeds its undirected swaps and labels null worlds."""
+"""The structural null; seeds its undirected swaps and labels null worlds."""
 
 NULL_DIRECTED_VERSION = 'step5-null-v1'
-"""``s5_swap.DIRECTED``: seeds the directed swaps of the structural null."""
+"""Seeds the directed swaps of the structural null."""
 
 
 def null_stream(family: str, seed: int, index: int, directed: bool) -> int:
-    """A stream of the structural null: ``'<tag>:<family>:<seed>:<index>'`` with SHA-256 (``s5_swap.swap_seed``).
+    """A stream of the structural null: ``'<tag>:<family>:<seed>:<index>'`` with SHA-256.
 
     Args:
         family: The generator of the nulled world (``'rec1'``, ``'attr2'``, ``'list1'`` or ``'categorical2'``).
