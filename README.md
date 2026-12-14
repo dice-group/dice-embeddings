@@ -109,22 +109,29 @@ The exact product wins on 5 of 8 datasets and never loses by more than a point â
 
 The paper itself only has room to show UMLS and WN18RR â€” the full grid below gives reviewers every dataset we evaluated on, for both the signature sweep (left column) and the embedding-dimension scaling (right column).
 
-<p align="center"><img src="experiments/results/bar_plot_signatures_UMLS.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_UMLS.png" width="48%"/></p>
-<p align="center"><em>UMLS</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_WN18RR.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_WN18RR.png" width="48%"/></p>
-<p align="center"><em>WN18RR</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_FB15k-237.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_FB15k-237.png" width="48%"/></p>
-<p align="center"><em>FB15k-237</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_YAGO3-10.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_YAGO3-10.png" width="48%"/></p>
-<p align="center"><em>YAGO3-10</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h25.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_NELL-995-h25.png" width="48%"/></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_UMLS.png" width="48%"/><img src="experiments/results/bar_plot_signatures_WN18RR.png" width="48%"/></p>
+
+<p align="center"><img src="experiments/results/bar_plot_signatures_FB15k-237.png" width="48%"/><img src="experiments/results/bar_plot_signatures_YAGO3-10.png" width="48%"/></p>
+
+<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h25.png" width="48%"/><img src="experiments/results/bar_plot_signatures_NELL-995-h75.png" width="48%"/></p>
+
+<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h100.png" width="48%"/><img src="experiments/results/bar_plot_signatures_KINSHIP.png" width="48%"/></p>
+
+
+#### Comparing with different embedding dimensions
+
+<p align="center"><img src="experiments/results/plot_embedding_dim_UMLS.png" width="48%"/><img src="experiments/results/plot_embedding_dim_FB15k-237.png" width="48%"/></p>
+<!-- <p align="center"><img src="experiments/results/plot_embedding_dim_WN18RR.png" width="48%"/></p>
+<p align="center"><em>WN18RR</em></p> -->
+<p align="center"><img src="experiments/results/plot_embedding_dim_YAGO3-10.png" width="48%"/><img src="experiments/results/plot_embedding_dim_NELL-995-h75.png" width="48%"/></p>
+
+<!-- <p align="center"><img src="experiments/results/plot_embedding_dim_NELL-995-h25.png" width="48%"/></p>
 <p align="center"><em>NELL-995-h25</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h75.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_NELL-995-h75.png" width="48%"/></p>
+<p align="center"><img src="experiments/results/plot_embedding_dim_NELL-995-h75.png" width="48%"/></p>
 <p align="center"><em>NELL-995-h75</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h100.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_NELL-995-h100.png" width="48%"/></p>
-<p align="center"><em>NELL-995-h100</em></p>
-<p align="center"><img src="experiments/results/bar_plot_signatures_KINSHIP.png" width="60%"/></p>
-<p align="center"><em>KINSHIP (no embedding-dim sweep collected for this dataset)</em></p>
+<p align="center"><img src="experiments/results/plot_embedding_dim_NELL-995-h100.png" width="48%"/></p>
+<p align="center"><em>NELL-995-h100</em></p> -->
+
 
 Each bar chart reports Test MRR per Clifford signature $(p,q,r)$ for DeCaL vs FmDeCaL at embedding_dim=64; each line plot reports Test MRR as embedding_dim scales from 32 to 2048 at the best signature found for that dataset. Raw numbers for every bar/point: [experiments/results/comparison_results.csv](experiments/results/comparison_results.csv) and [experiments/results/large_dim_results.csv](experiments/results/large_dim_results.csv).
 
