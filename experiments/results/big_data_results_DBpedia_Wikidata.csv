@@ -1,0 +1,29 @@
+run_id,dataset,model,signature,embedding_dim,label,elapsed_s,inferred_signature,use_test_for_stopping,Train_H@1,Train_H@3,Train_H@10,Train_MRR,Test_H@1,Test_H@3,Test_H@10,Test_MRR
+BIG__DBpedia__DeCaL__p0q1r0__d512,DBpedia,DeCaL,"Cl(0,1,0)",512,"DeCaL Cl(0,1,0)",152.0,,False,1.0,1.0,1.0,1.0,0.23878,0.32906,0.42826,0.30447
+BIG__DBpedia__FullDeCaL__p0q1r0__d512,DBpedia,FullDeCaL,"Cl(0,1,0)",512,"FullDeCaL-fixed Cl(0,1,0)",142.4,,False,1.0,1.0,1.0,1.0,0.23416,0.32184,0.41934,0.29788
+BIG__DBpedia__DeCaL__p0q0r1__d512,DBpedia,DeCaL,"Cl(0,0,1)",512,"DeCaL Cl(0,0,1)",151.5,,False,1.0,1.0,1.0,1.0,0.2395,0.33153,0.42975,0.3058
+BIG__DBpedia__FullDeCaL__p0q0r1__d512,DBpedia,FullDeCaL,"Cl(0,0,1)",512,"FullDeCaL-fixed Cl(0,0,1)",142.2,,False,1.0,1.0,1.0,1.0,0.24054,0.3301,0.43372,0.30694
+BIG__Wikidata__DeCaL__p0q1r0__d512,Wikidata,DeCaL,"Cl(0,1,0)",512,"DeCaL Cl(0,1,0)",715.1,,False,0.95003,0.97044,0.98224,0.96191,0.26917,0.37055,0.47034,0.34052
+BIG__DBpedia__DeCaL__p1q0r1__d512,DBpedia,DeCaL,"Cl(1,0,1)",512,"DeCaL Cl(1,0,1)",177.8,,False,0.99997,0.99999,0.99999,0.99998,0.25621,0.34461,0.44582,0.32179
+BIG__DBpedia__FullDeCaL__p1q0r1__d512,DBpedia,FullDeCaL,"Cl(1,0,1)",512,"FullDeCaL-fixed Cl(1,0,1)",140.5,,False,1.0,1.0,1.0,1.0,0.22727,0.31189,0.40978,0.29013
+BIG__DBpedia__FullDeCaL__auto__d512,DBpedia,FullDeCaL,auto,512,FullDeCaL-auto,149.6,,False,1.0,1.0,1.0,1.0,0.25608,0.34968,0.44809,0.32301
+BIG__Wikidata__FullDeCaL__p0q1r0__d512,Wikidata,FullDeCaL,"Cl(0,1,0)",512,"FullDeCaL-fixed Cl(0,1,0)",967.1,,False,0.6744,0.77434,0.84913,0.73622,0.26614,0.37687,0.48773,0.34355
+BIG__Wikidata__DeCaL__p0q0r1__d512,Wikidata,DeCaL,"Cl(0,0,1)",512,"DeCaL Cl(0,0,1)",1320.0,,False,0.94991,0.97057,0.98221,0.96185,0.26869,0.37103,0.4703,0.34024
+BIG__Wikidata__FullDeCaL__p0q0r1__d512,Wikidata,FullDeCaL,"Cl(0,0,1)",512,"FullDeCaL-fixed Cl(0,0,1)",1255.2,,False,0.82199,0.89397,0.94147,0.86468,0.25444,0.35394,0.45963,0.32598
+BIG__DBpedia+__DeCaL__p0q1r0__d512,DBpedia+,DeCaL,"Cl(0,1,0)",512,"DeCaL Cl(0,1,0)",4152.2,,False,0.99999,0.99999,0.99999,0.99999,0.30441,0.40068,0.48842,0.3696
+BIG__Wikidata__DeCaL__p1q0r1__d512,Wikidata,DeCaL,"Cl(1,0,1)",512,"DeCaL Cl(1,0,1)",1329.7,,False,0.84749,0.91322,0.95365,0.88601,0.26343,0.36556,0.47017,0.33604
+BIG__Wikidata__FullDeCaL__p1q0r1__d512,Wikidata,FullDeCaL,"Cl(1,0,1)",512,"FullDeCaL-fixed Cl(1,0,1)",1260.4,,False,0.60621,0.73895,0.84093,0.68849,0.26612,0.37377,0.48037,0.34123
+BIG__Wikidata__FullDeCaL__auto__d512,Wikidata,FullDeCaL,auto,512,FullDeCaL-auto,1333.8,,False,0.59417,0.73159,0.83955,0.67982,0.26223,0.37499,0.48749,0.34106
+BIG__DBpedia+__FullDeCaL__p0q1r0__d512,DBpedia+,FullDeCaL,"Cl(0,1,0)",512,"FullDeCaL-fixed Cl(0,1,0)",4032.2,,False,0.99998,1.0,1.0,0.99999,0.29121,0.38812,0.48354,0.3584
+BIG__Wikidata+__DeCaL__p0q1r0__d512,Wikidata+,DeCaL,"Cl(0,1,0)",512,"DeCaL Cl(0,1,0)",1808.5,,False,0.94471,0.96811,0.98096,0.9582,0.2858,0.39456,0.49367,0.35949
+BIG__Wikidata+__FullDeCaL__p0q1r0__d512,Wikidata+,FullDeCaL,"Cl(0,1,0)",512,"FullDeCaL-fixed Cl(0,1,0)",1712.2,,False,0.72778,0.82521,0.8979,0.78758,0.26815,0.3763,0.48031,0.34328
+BIG__DBpedia+__DeCaL__p0q0r1__d512,DBpedia+,DeCaL,"Cl(0,0,1)",512,"DeCaL Cl(0,0,1)",4005.0,,False,0.99999,0.99999,0.99999,0.99999,0.30031,0.3969,0.48484,0.36561
+BIG__Wikidata+__DeCaL__p0q0r1__d512,Wikidata+,DeCaL,"Cl(0,0,1)",512,"DeCaL Cl(0,0,1)",1652.5,,False,0.94855,0.97045,0.98223,0.96109,0.28547,0.39398,0.49231,0.35879
+BIG__Wikidata+__FullDeCaL__p0q0r1__d512,Wikidata+,FullDeCaL,"Cl(0,0,1)",512,"FullDeCaL-fixed Cl(0,0,1)",1642.9,,False,0.59257,0.70797,0.80589,0.66643,0.26489,0.37845,0.4861,0.34273
+BIG__Wikidata+__DeCaL__p1q0r1__d512,Wikidata+,DeCaL,"Cl(1,0,1)",512,"DeCaL Cl(1,0,1)",1876.9,,False,0.80119,0.88197,0.93553,0.84923,0.28089,0.39092,0.49398,0.35609
+BIG__DBpedia+__FullDeCaL__p0q0r1__d512,DBpedia+,FullDeCaL,"Cl(0,0,1)",512,"FullDeCaL-fixed Cl(0,0,1)",4013.3,,False,0.99999,0.99999,0.99999,0.99999,0.29602,0.39762,0.50475,0.3674
+BIG__Wikidata+__FullDeCaL__p1q0r1__d512,Wikidata+,FullDeCaL,"Cl(1,0,1)",512,"FullDeCaL-fixed Cl(1,0,1)",1689.0,,False,0.40174,0.53503,0.66229,0.49098,0.25197,0.36571,0.47574,0.33085
+BIG__Wikidata+__FullDeCaL__auto__d512,Wikidata+,FullDeCaL,auto,512,FullDeCaL-auto,1700.6,,False,0.51771,0.6528,0.77162,0.60507,0.25892,0.37451,0.48444,0.3385
+BIG__DBpedia+__DeCaL__p1q0r1__d512,DBpedia+,DeCaL,"Cl(1,0,1)",512,"DeCaL Cl(1,0,1)",3726.9,,False,0.99999,0.99999,0.99999,0.99999,0.32282,0.42058,0.50748,0.38832
+BIG__DBpedia+__FullDeCaL__p1q0r1__d512,DBpedia+,FullDeCaL,"Cl(1,0,1)",512,"FullDeCaL-fixed Cl(1,0,1)",2074.3,,False,1.0,1.0,1.0,1.0,0.26766,0.3649,0.46156,0.33529
+BIG__DBpedia+__FullDeCaL__auto__d512,DBpedia+,FullDeCaL,auto,512,FullDeCaL-auto,2088.2,,False,1.0,1.0,1.0,1.0,0.31774,0.41538,0.51457,0.38565

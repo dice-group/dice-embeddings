@@ -2,7 +2,7 @@
 
 # Full Clifford-Algebra Knowledge Graph Embeddings
 
-This fork of [dicee](https://github.com/dice-group/dice-embeddings) is the supplementary code and material for our paper introducing **exact Clifford-algebra scoring functions for knowledge graph embedding** — both as a standalone embedding model and as the composition operator inside a relational graph neural network. Where prior Clifford-algebra KGE models (e.g. `DeCaL`) truncate the geometric product to keep only scalar and vector grades for tractability, the models here compute the **full** product over all $2^n$ basis blades, and show that doing so consistently improves link-prediction accuracy at no extra cost at inference time.
+This work is built upon the opensource [dicee](https://github.com/dice-group/dice-embeddings). All datasets used in this work can be found there.This repository provides with the supplementary code and material for our paper introducing **Are We Fully Exploiting Clifford Algebras for Knowledge Graph Reasoning?** — both as a standalone embedding model and as the composition operator inside a relational graph neural network. Where prior Clifford-algebra KGE models (e.g. `DeCaL`) truncate the geometric product to keep only scalar and vector grades for tractability, the models here compute the **full** product over all $2^n$ basis blades, and show that doing so consistently improves link-prediction accuracy at no extra cost at inference time.
 
 Four new models are introduced, each buildable and runnable directly from this repository:
 
@@ -107,8 +107,26 @@ Best Test MRR per dataset, embedding dim 64, best Clifford signature found per m
 
 The exact product wins on 5 of 8 datasets and never loses by more than a point — dropping DeCaL's grade truncation costs nothing, and usually helps.
 
+The paper itself only has room to show UMLS and WN18RR — the full grid below gives reviewers every dataset we evaluated on, for both the signature sweep (left column) and the embedding-dimension scaling (right column).
+
 <p align="center"><img src="experiments/results/bar_plot_signatures_UMLS.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_UMLS.png" width="48%"/></p>
-<p align="center"><em>Left: Test MRR on UMLS across every Clifford signature (p,q,r) we tried. Right: Test MRR as embedding_dim scales from 32 to 2048. Same plots for every other dataset are in <a href="experiments/results/">experiments/results/</a>.</em></p>
+<p align="center"><em>UMLS</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_WN18RR.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_WN18RR.png" width="48%"/></p>
+<p align="center"><em>WN18RR</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_FB15k-237.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_FB15k-237.png" width="48%"/></p>
+<p align="center"><em>FB15k-237</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_YAGO3-10.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_YAGO3-10.png" width="48%"/></p>
+<p align="center"><em>YAGO3-10</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h25.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_NELL-995-h25.png" width="48%"/></p>
+<p align="center"><em>NELL-995-h25</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h75.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_NELL-995-h75.png" width="48%"/></p>
+<p align="center"><em>NELL-995-h75</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_NELL-995-h100.png" width="48%"/> <img src="experiments/results/plot_embedding_dim_NELL-995-h100.png" width="48%"/></p>
+<p align="center"><em>NELL-995-h100</em></p>
+<p align="center"><img src="experiments/results/bar_plot_signatures_KINSHIP.png" width="60%"/></p>
+<p align="center"><em>KINSHIP (no embedding-dim sweep collected for this dataset)</em></p>
+
+Each bar chart reports Test MRR per Clifford signature $(p,q,r)$ for DeCaL vs FmDeCaL at embedding_dim=64; each line plot reports Test MRR as embedding_dim scales from 32 to 2048 at the best signature found for that dataset. Raw numbers for every bar/point: [experiments/results/comparison_results.csv](experiments/results/comparison_results.csv) and [experiments/results/large_dim_results.csv](experiments/results/large_dim_results.csv).
 
 Same setup for the GNN family (script: [experiments/Clifford_GNN_comp.py](experiments/Clifford_GNN_comp.py), raw numbers: [experiments/results/clifford_gnn_comparison_results_no_noise.csv](experiments/results/clifford_gnn_comparison_results_no_noise.csv)):
 
@@ -123,10 +141,7 @@ Same setup for the GNN family (script: [experiments/Clifford_GNN_comp.py](experi
 | WN18RR | **0.3879** | 0.3215 | 0.3514 |
 | YAGO3-10 | 0.4965 | **0.5220** | 0.5174 |
 
-Message passing with a Clifford composition operator (ClfGCN) beats the vanilla baseline on 6 of 8 datasets, with KINSHIP showing the largest jump (+0.236 MRR) — small, densely-connected relational graphs appear to benefit the most from the richer composition.
-
-<p align="center"><img src="experiments/results/bar_plot_signatures_KINSHIP.png" width="60%"/></p>
-<p align="center"><em>Test MRR on KINSHIP per signature, CompGCN vs ClfGCN vs ClfGNN — the Clifford composition operator's advantage holds across almost the entire signature grid, not just at the single best point reported in the table above.</em></p>
+Message passing with a Clifford composition operator (ClfGCN) beats the vanilla baseline on 6 of 8 datasets, with KINSHIP showing the largest jump (+0.236 MRR) — small, densely-connected relational graphs appear to benefit the most from the richer composition. Per-signature breakdowns for CompGCN/ClfGCN/ClfGNN (analogous to the DeCaL/FmDeCaL bar charts above) are in [experiments/results/clifford_gnn_comparison_results_no_noise.csv](experiments/results/clifford_gnn_comparison_results_no_noise.csv).
 
 GCN-depth ablations (1–5 layers) are analysed in [experiments/layers_analysis.ipynb](experiments/layers_analysis.ipynb), backed by [experiments/results/clifford_gnn_comparison_layers_results_no_noise.csv](experiments/results/clifford_gnn_comparison_layers_results_no_noise.csv).
 

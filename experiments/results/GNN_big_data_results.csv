@@ -1,0 +1,29 @@
+run_id,dataset,model,signature,embedding_dim,label,elapsed_s,inferred_signature,use_test_for_stopping,Train_H@1,Train_H@3,Train_H@10,Train_MRR,Test_H@1,Test_H@3,Test_H@10,Test_MRR
+BIG__DBpedia__CliffordCompGCN__p0q1r0__d512,DBpedia,CliffordCompGCN,"Cl(0,1,0)",512,"CliffordCompGCN Cl(0,1,0)",323.0,,False,0.12069,0.18906,0.28223,0.17469,0.10928,0.16918,0.25328,0.15695
+BIG__DBpedia__FullCliffordGNN__p0q1r0__d512,DBpedia,FullCliffordGNN,"Cl(0,1,0)",512,"FullCliffordGNN Cl(0,1,0)",344.6,,False,0.99829,0.99912,0.9994,0.99875,0.37511,0.46689,0.56329,0.44006
+BIG__DBpedia__CliffordCompGCN__p0q0r1__d512,DBpedia,CliffordCompGCN,"Cl(0,0,1)",512,"CliffordCompGCN Cl(0,0,1)",357.0,,False,0.12231,0.19095,0.28041,0.17584,0.10069,0.15864,0.23566,0.14641
+BIG__DBpedia__FullCliffordGNN__p0q0r1__d512,DBpedia,FullCliffordGNN,"Cl(0,0,1)",512,"FullCliffordGNN Cl(0,0,1)",384.2,,False,0.99974,0.99984,0.99993,0.9998,0.39365,0.49415,0.58514,0.46118
+BIG__DBpedia__CliffordCompGCN__p1q0r1__d512,DBpedia,CliffordCompGCN,"Cl(1,0,1)",512,"CliffordCompGCN Cl(1,0,1)",357.1,,False,0.13859,0.21838,0.32532,0.19847,0.13334,0.2073,0.30272,0.1874
+BIG__DBpedia__FullCliffordGNN__p1q0r1__d512,DBpedia,FullCliffordGNN,"Cl(1,0,1)",512,"FullCliffordGNN Cl(1,0,1)",386.4,,False,0.99973,0.99989,0.99993,0.99981,0.39502,0.49532,0.58723,0.46266
+BIG__DBpedia__CompGCN__p0q0r0__d512,DBpedia,CompGCN,"Cl(0,0,0)",512,CompGCN,317.0,,False,0.07082,0.1176,0.17609,0.10698,0.06478,0.10934,0.16612,0.09942
+BIG__DBpedia+__CliffordCompGCN__p0q1r0__d512,DBpedia+,CliffordCompGCN,"Cl(0,1,0)",512,"CliffordCompGCN Cl(0,1,0)",6080.4,,False,0.23787,0.31584,0.40553,0.29703,0.12339,0.19149,0.27026,0.17594
+BIG__Wikidata+__CliffordCompGCN__p0q1r0__d512,Wikidata+,CliffordCompGCN,"Cl(0,1,0)",512,"CliffordCompGCN Cl(0,1,0)",6757.1,,False,0.26614,0.35096,0.44953,0.32978,0.23182,0.31274,0.40479,0.29217
+BIG__DBpedia+__FullCliffordGNN__p0q1r0__d512,DBpedia+,FullCliffordGNN,"Cl(0,1,0)",512,"FullCliffordGNN Cl(0,1,0)",7039.0,,False,0.99985,0.99991,0.99993,0.99988,0.43723,0.56134,0.67302,0.51908
+BIG__Wikidata+__FullCliffordGNN__p0q1r0__d512,Wikidata+,FullCliffordGNN,"Cl(0,1,0)",512,"FullCliffordGNN Cl(0,1,0)",6944.1,,False,0.24459,0.31589,0.38894,0.29544,0.18318,0.25526,0.32795,0.23514
+BIG__DBpedia+__CliffordCompGCN__p0q0r1__d512,DBpedia+,CliffordCompGCN,"Cl(0,0,1)",512,"CliffordCompGCN Cl(0,0,1)",7086.3,,False,0.29469,0.37028,0.45686,0.35135,0.17055,0.24808,0.34246,0.22918
+BIG__Wikidata+__CliffordCompGCN__p0q0r1__d512,Wikidata+,CliffordCompGCN,"Cl(0,0,1)",512,"CliffordCompGCN Cl(0,0,1)",7085.8,,False,0.21412,0.30655,0.40759,0.28189,0.21227,0.30446,0.40096,0.27909
+BIG__DBpedia+__FullCliffordGNN__p0q0r1__d512,DBpedia+,FullCliffordGNN,"Cl(0,0,1)",512,"FullCliffordGNN Cl(0,0,1)",7283.1,,False,1.0,1.0,1.0,1.0,0.45395,0.57051,0.67647,0.53128
+BIG__Wikidata+__FullCliffordGNN__p0q0r1__d512,Wikidata+,FullCliffordGNN,"Cl(0,0,1)",512,"FullCliffordGNN Cl(0,0,1)",7262.7,,False,1.0,1.0,1.0,1.0,0.43293,0.54277,0.63381,0.50456
+BIG__DBpedia+__CliffordCompGCN__p1q0r1__d512,DBpedia+,CliffordCompGCN,"Cl(1,0,1)",512,"CliffordCompGCN Cl(1,0,1)",7094.8,,False,0.25118,0.32503,0.41085,0.30659,0.13972,0.21088,0.29231,0.19264
+BIG__Wikidata+__CliffordCompGCN__p1q0r1__d512,Wikidata+,CliffordCompGCN,"Cl(1,0,1)",512,"CliffordCompGCN Cl(1,0,1)",7071.4,,False,0.21891,0.29438,0.37092,0.27263,0.16655,0.23673,0.31091,0.21791
+BIG__DBpedia+__FullCliffordGNN__p1q0r1__d512,DBpedia+,FullCliffordGNN,"Cl(1,0,1)",512,"FullCliffordGNN Cl(1,0,1)",7279.7,,False,1.0,1.0,1.0,1.0,0.4453,0.56134,0.67178,0.52306
+BIG__Wikidata+__FullCliffordGNN__p1q0r1__d512,Wikidata+,FullCliffordGNN,"Cl(1,0,1)",512,"FullCliffordGNN Cl(1,0,1)",7355.0,,False,0.81078,0.87095,0.91631,0.8482,0.29025,0.38323,0.48156,0.35683
+BIG__DBpedia+__CompGCN__p0q0r0__d512,DBpedia+,CompGCN,"Cl(0,0,0)",512,CompGCN,6500.6,,False,0.06519,0.09898,0.13791,0.09112,0.01854,0.03038,0.05275,0.03089
+BIG__Wikidata+__CompGCN__p0q0r0__d512,Wikidata+,CompGCN,"Cl(0,0,0)",512,CompGCN,6539.1,,False,0.01359,0.03955,0.06825,0.03249,0.01535,0.04548,0.0827,0.038
+BIG__Wikidata__CliffordCompGCN__p0q1r0__d512,Wikidata,CliffordCompGCN,"Cl(0,1,0)",512,"CliffordCompGCN Cl(0,1,0)",4395.7,,False,0.17855,0.25865,0.34181,0.2369,0.14256,0.21536,0.29075,0.19608
+BIG__Wikidata__FullCliffordGNN__p0q1r0__d512,Wikidata,FullCliffordGNN,"Cl(0,1,0)",512,"FullCliffordGNN Cl(0,1,0)",3647.9,,False,0.99544,0.9986,0.99943,0.9971,0.40074,0.51402,0.61643,0.47684
+BIG__Wikidata__CliffordCompGCN__p0q0r1__d512,Wikidata,CliffordCompGCN,"Cl(0,0,1)",512,"CliffordCompGCN Cl(0,0,1)",3786.5,,False,0.20105,0.2692,0.34835,0.25304,0.18467,0.24689,0.32451,0.2338
+BIG__Wikidata__FullCliffordGNN__p0q0r1__d512,Wikidata,FullCliffordGNN,"Cl(0,0,1)",512,"FullCliffordGNN Cl(0,0,1)",3990.7,,False,1.0,1.0,1.0,1.0,0.41965,0.52071,0.61152,0.48724
+BIG__Wikidata__CliffordCompGCN__p1q0r1__d512,Wikidata,CliffordCompGCN,"Cl(1,0,1)",512,"CliffordCompGCN Cl(1,0,1)",3825.2,,False,0.24281,0.32265,0.4113,0.3018,0.19629,0.27263,0.3581,0.25337
+BIG__Wikidata__FullCliffordGNN__p1q0r1__d512,Wikidata,FullCliffordGNN,"Cl(1,0,1)",512,"FullCliffordGNN Cl(1,0,1)",3945.5,,False,1.0,1.0,1.0,1.0,0.41197,0.5185,0.60927,0.48235
+BIG__Wikidata__CompGCN__p0q0r0__d512,Wikidata,CompGCN,"Cl(0,0,0)",512,CompGCN,3312.6,,False,0.00018,0.0031,0.02585,0.01006,0.00041,0.00417,0.0285,0.01064

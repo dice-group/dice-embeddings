@@ -1,0 +1,15 @@
+run_id,dataset,model,signature,embedding_dim,label,elapsed_s,inferred_signature,use_test_for_stopping,Train_H@1,Train_H@3,Train_H@10,Train_MRR,Test_H@1,Test_H@3,Test_H@10,Test_MRR
+BIG__Wikidata+__DeCaL__p0q1r0__d512,Wikidata+,DeCaL,"Cl(0,1,0)",512,"DeCaL Cl(0,1,0)",5013.3,,False,0.99999,0.99999,1.0,0.99999,0.32073,0.42531,0.50535,0.38783
+BIG__Wikidata__DeCaL__p0q1r0__d512,Wikidata,DeCaL,"Cl(0,1,0)",512,"DeCaL Cl(0,1,0)",6245.2,,False,1.0,1.0,1.0,1.0,0.30624,0.4012,0.4837,0.3697
+BIG__Wikidata+__FullDeCaL__p0q1r0__d512,Wikidata+,FullDeCaL,"Cl(0,1,0)",512,"FullDeCaL-fixed Cl(0,1,0)",5084.3,,False,1.0,1.0,1.0,1.0,0.31381,0.41439,0.49806,0.38039
+BIG__Wikidata__FullDeCaL__p0q1r0__d512,Wikidata,FullDeCaL,"Cl(0,1,0)",512,"FullDeCaL-fixed Cl(0,1,0)",6010.3,,False,0.99998,0.99999,1.0,0.99999,0.31173,0.41108,0.50023,0.37903
+BIG__Wikidata+__DeCaL__p0q0r1__d512,Wikidata+,DeCaL,"Cl(0,0,1)",512,"DeCaL Cl(0,0,1)",5074.5,,False,0.99999,0.99999,1.0,0.99999,0.3177,0.42298,0.50276,0.38504
+BIG__Wikidata__DeCaL__p0q0r1__d512,Wikidata,DeCaL,"Cl(0,0,1)",512,"DeCaL Cl(0,0,1)",6098.3,,False,1.0,1.0,1.0,1.0,0.30578,0.40109,0.48303,0.36945
+BIG__Wikidata+__FullDeCaL__p0q0r1__d512,Wikidata+,FullDeCaL,"Cl(0,0,1)",512,"FullDeCaL-fixed Cl(0,0,1)",4603.0,,False,1.0,1.0,1.0,1.0,0.31854,0.42142,0.51106,0.38756
+BIG__Wikidata__FullDeCaL__p0q0r1__d512,Wikidata,FullDeCaL,"Cl(0,0,1)",512,"FullDeCaL-fixed Cl(0,0,1)",5136.1,,False,1.0,1.0,1.0,1.0,0.29274,0.38556,0.47008,0.35595
+BIG__Wikidata+__DeCaL__p1q0r1__d512,Wikidata+,DeCaL,"Cl(1,0,1)",512,"DeCaL Cl(1,0,1)",4432.5,,False,0.99999,0.99999,0.99999,0.99999,0.33188,0.43329,0.5097,0.39667
+BIG__Wikidata+__FullDeCaL__p1q0r1__d512,Wikidata+,FullDeCaL,"Cl(1,0,1)",512,"FullDeCaL-fixed Cl(1,0,1)",4841.0,,False,1.0,1.0,1.0,1.0,0.29317,0.39086,0.47555,0.35878
+BIG__Wikidata__DeCaL__p1q0r1__d512,Wikidata,DeCaL,"Cl(1,0,1)",512,"DeCaL Cl(1,0,1)",6159.0,,False,1.0,1.0,1.0,1.0,0.29663,0.39045,0.46722,0.35844
+BIG__Wikidata+__FullDeCaL__auto__d512,Wikidata+,FullDeCaL,auto,512,FullDeCaL-auto,5093.9,,False,0.34659,0.46266,0.57283,0.42498,0.21756,0.31958,0.41489,0.28722
+BIG__Wikidata__FullDeCaL__p1q0r1__d512,Wikidata,FullDeCaL,"Cl(1,0,1)",512,"FullDeCaL-fixed Cl(1,0,1)",5201.3,,False,1.0,1.0,1.0,1.0,0.30159,0.39666,0.4783,0.36483
+BIG__Wikidata__FullDeCaL__auto__d512,Wikidata,FullDeCaL,auto,512,FullDeCaL-auto,3163.4,,False,1.0,1.0,1.0,1.0,0.32356,0.4217,0.51283,0.39068
