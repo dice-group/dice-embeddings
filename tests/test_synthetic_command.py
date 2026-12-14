@@ -58,6 +58,8 @@ def test_wrong_input(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeyp
         assert len(lines) == 1 and lines[0].startswith('error: ')   # one line, no traceback
         return lines[0]
 
+    assert 'seed' in refused('train', '--variant', 'PCUltra-S', '--seed', '-1', '--out', str(tmp_path / 'invalid'))
+    assert not (tmp_path / 'invalid').exists()
     assert 'stop_after' in refused('train', '--variant', 'PCUltra-S', '--seed', '42', '--out', str(tmp_path), '--stop_after', '30000')
     monkeypatch.delenv('PROOFPFN_REAL_SOURCES', raising=False)
     assert 'PROOFPFN_REAL_SOURCES' in refused('train', '--variant', 'PCUltra-R', '--seed', '42', '--out', str(tmp_path / 'real'), '--device', 'cpu')
@@ -65,7 +67,7 @@ def test_wrong_input(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeyp
     with pytest.raises(SystemExit):
         command.main(['train', '--variant', 'S', '--seed', '42', '--out', str(tmp_path)])
     capsys.readouterr()
-    with pytest.raises(SystemExit):   # the converter of research exports is not part of the command
+    with pytest.raises(SystemExit):
         command.main(['convert', '--export', 'x.pt', '--variant', 'PCUltra-S', '--out', str(tmp_path / 'x.pt')])
     capsys.readouterr()
     command.main(['train', '--variant', 'ULTRA-S', '--seed', '43', '--out', str(tmp_path / 'run'), '--device', 'cpu', '--workers', '0', '--stop_after', '1',
@@ -82,5 +84,5 @@ def test_sources_refuse_split_files_that_miss_or_differ(tmp_path, capsys):
     assert command.main(options) == command.EXIT_INPUT and 'has no valid.txt, test.txt' in capsys.readouterr().err
     for split in ('valid', 'test'):
         (graph / f'{split}.txt').write_text('b r a\n')
-    assert command.main(options) == command.EXIT_INPUT and 'other triples than the research files' in capsys.readouterr().err
+    assert command.main(options) == command.EXIT_INPUT and 'expected content digest for WN18RR' in capsys.readouterr().err
     assert not (tmp_path / 'sources').exists()

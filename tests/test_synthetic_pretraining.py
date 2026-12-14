@@ -152,6 +152,9 @@ def test_run_record_and_folder_checks(tmp_path):
 
 
 def test_configuration_checks(monkeypatch, tmp_path):
+    for seed in (-1, True):
+        with pytest.raises(pt.RunInputError, match='seed'):
+            pt.PretrainConfig('PCUltra-S', seed)
     assert pt.PretrainConfig('PCUltra-S', 42).export_updates == [4000, 8000, 16000, 20000, 24000]
     assert pt.PretrainConfig('PCUltra-S', 42, exports=(3,), stop_after=10).export_updates == [3, 24000]
     for bad in (dict(stop_after=0), dict(stop_after=24001), dict(exports=(0,)), dict(exports=(24001,)), dict(workers=-1), dict(save_every=0)):

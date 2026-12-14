@@ -3,6 +3,7 @@ import json
 
 from dicee.evaluation._filtering import TIE_POLICIES
 from dicee.executer import ContinuousExecute, Execute
+from dicee.models.pcultra import pcultra_options
 from dicee.models.ultra import PAIR_CHANNELS, RELATION_WEIGHTINGS
 
 
@@ -36,15 +37,14 @@ def get_default_arguments(description=None):
     parser.add_argument("--reuse_existing_run_dir", action="store_true",
                         help="If set, reuse the existing path_to_store_single_run directory if it exists. "
                              "If not set, the directory will be deleted and recreated if it exists.")
-    parser.add_argument("--ultra_checkpoint", default=None, help="Official ULTRA checkpoint path")
+    parser.add_argument("--ultra_checkpoint", default=None, help="ULTRA or ProofPFN checkpoint path")
     parser.add_argument("--ultra_dim", type=int, default=64)
     parser.add_argument("--ultra_num_layers", type=int, default=6)
     parser.add_argument("--ultra_query_batch_size", type=int, default=8)
-    parser.add_argument("--ultra_relation_weighting", choices=RELATION_WEIGHTINGS, default="binary",
-                        help="ULTRA's relation-graph messages: binary (official ULTRA) or scaled by normalized incidence counts")
-    parser.add_argument("--ultra_pair_channels", choices=PAIR_CHANNELS, default="off",
-                        help="'on' adds two entity-pair edge types to ULTRA's relation graph, 'self' also a self-link edge type; "
-                             "both need --ultra_relation_weighting normalized")
+    parser.add_argument("--ultra_relation_weighting", choices=RELATION_WEIGHTINGS,
+                        help="Relation weighting defaults to binary for ULTRA. PCUltra requires normalized.")
+    parser.add_argument("--ultra_pair_channels", choices=PAIR_CHANNELS,
+                        help="ULTRA defaults to off. Both on and self require normalized weighting. PCUltra requires on.")
     parser.add_argument("--trix_checkpoint", default=None, help="Official TRIX entity/relation checkpoint path")
     parser.add_argument("--trix_dim", type=int, default=32)
     parser.add_argument("--trix_query_batch_size", type=int, default=8)
@@ -263,9 +263,16 @@ def get_default_arguments(description=None):
     parser.add_argument("--amwa_beta_floor", type=float, default=1e-8,
                         help="Numerical floor for beta_n.")
 
-    if description is None:
-        return parser.parse_args()
-    return parser.parse_args(description)
+    args = parser.parse_args(description)
+    if args.model == 'PCUltra':
+        try:
+            vars(args).update(pcultra_options(vars(args), explicit=True))
+        except ValueError as error:
+            parser.error(str(error))
+    else:
+        args.ultra_relation_weighting = args.ultra_relation_weighting or 'binary'
+        args.ultra_pair_channels = args.ultra_pair_channels or 'off'
+    return args
 
 def main():
 
@@ -273,7 +280,7 @@ def main():
     if args.continual_learning:
         ContinuousExecute(args).continual_start()
     else:
-        Execute(get_default_arguments()).start()
+        Execute(args).start()
 
 if __name__ == '__main__':
     main()

@@ -232,7 +232,7 @@ def _check_options(relation_weighting: str, pair_channels: str) -> None:
 class RelationGraph(NamedTuple):
     """ULTRA's relation graph: the edges between relations, their types and, with count weighting, their float64 weights.
 
-    Attributes:
+    Args:
         edge_index: The relation pairs ``[2, M]``.
         edge_type: The edge type of each pair ``[M]``: 0 to 3, 4 and 5 for the pair channels, and 6 for the self-link channel.
         edge_weight: The float64 weights ``[M]`` of count weighting, ``None`` for the binary graph.
@@ -346,21 +346,29 @@ class ULTRA(GraphKGE):
                                                    self.relation_weighting, self.pair_channels))
 
     def _attach_relation_graph(self, graph: RelationGraph) -> None:
-        """Store a relation graph of ``relation_graph`` for this model's options; the weights take the parameter dtype."""
+        """Replace the buffers only after all derived tensors have been built successfully."""
+        prepared = self._prepare_relation_graph(graph)
+        self.clear_inference_cache()
+        self.rel_edge_index, self.rel_edge_type, self.rel_edge_weight = prepared.edge_index, prepared.edge_type, prepared.edge_weight
+
+    def _prepare_relation_graph(self, graph: RelationGraph) -> RelationGraph:
+        """Validate a relation graph and move its tensors to the model's device."""
         edge_index, edge_type, edge_weight = graph.edge_index, graph.edge_type, graph.edge_weight
         options = ('binary' if edge_weight is None else 'normalized', graph.pair_channels)
         if options != (self.relation_weighting, self.pair_channels):
             raise ValueError(f'the relation graph was built for ultra_relation_weighting={options[0]!r}, ultra_pair_channels={options[1]!r}; '
                              f'the model has {self.relation_weighting!r}, {self.pair_channels!r}')
-        if tuple(edge_index.shape) != (2, len(edge_type)) or (edge_weight is not None and edge_weight.shape != edge_type.shape):
+        if edge_type.ndim != 1 or tuple(edge_index.shape) != (2, len(edge_type)) or (edge_weight is not None and edge_weight.shape != edge_type.shape):
             raise ValueError('Relation-graph edge indices, types and weights must match')
+        if edge_index.dtype != torch.long or edge_type.dtype != torch.long:
+            raise ValueError('Relation-graph edge indices and types must be int64')
+        if len(edge_type) and not 0 <= int(edge_index.min()) <= int(edge_index.max()) < 2 * self.num_direct_relations:
+            raise ValueError('Relation-graph edge indices are outside the relation vocabulary')
         rows = cast(RelationalConv, self.relation_model.layers[0]).relation.num_embeddings
         if len(edge_type) and not 0 <= int(edge_type.min()) <= int(edge_type.max()) < rows:
             raise ValueError(f'relation-graph edge types must lie in 0..{rows - 1}, the rows of the relation tables')
-        self.clear_inference_cache()
-        self.rel_edge_index = to_device(edge_index, self.device)
-        self.rel_edge_type = to_device(edge_type, self.device)
-        self.rel_edge_weight = None if edge_weight is None else to_device(edge_weight.to(dtype=next(self.parameters()).dtype), self.device)
+        weight = None if edge_weight is None else to_device(edge_weight.to(dtype=next(self.parameters()).dtype), self.device)
+        return RelationGraph(to_device(edge_index, self.device), to_device(edge_type, self.device), weight, graph.pair_channels)
 
     def load_checkpoint(self, stored: Mapping[str, Any]) -> Self:
         """Load weights (``GraphKGE.load_checkpoint``); a checkpoint whose ``model_config`` records the relation-graph
@@ -378,6 +386,10 @@ class ULTRA(GraphKGE):
             ValueError: When a recorded option differs from the model's, or the keys or shapes of the state dictionary
                 differ from the model's.
         """
+        if 'format' in stored:
+            from ..synthetic_kg.checkpoint import FORMAT, check_checkpoint
+            if stored['format'] == FORMAT:
+                check_checkpoint(stored)
         config = stored.get('model_config')
         if isinstance(config, dict):
             options = {'ultra_relation_weighting': self.relation_weighting, 'ultra_pair_channels': self.pair_channels}

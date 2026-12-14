@@ -233,7 +233,7 @@ def model_from_checkpoint(checkpoint: Mapping[str, Any], device: Union[str, torc
     check_checkpoint(checkpoint)
     with torch.random.fork_rng(devices=[]):
         model = ULTRA(dict(checkpoint['model_config']))
-    model.load_checkpoint(checkpoint)
+    model.load_checkpoint(checkpoint['model'])
     model.to(device).eval().requires_grad_(False)
     return model
 

@@ -1,4 +1,4 @@
-"""The real subgraph worlds of the real and the mixed prior (``pt_real.sample`` = ``rw_prior.real_world`` with ``RW_MAXN`` 20,000).
+"""Sampling connected subgraphs for real and mixed pretraining.
 
 A world draws one of the train splits of FB15k-237, WN18RR and CoDEx-M uniformly, then a connected entity set by
 breadth-first expansion from a random entity with at most 50 random neighbours per expanded entity, until
@@ -36,7 +36,7 @@ SOURCES_ENV = 'PROOFPFN_REAL_SOURCES'
 """The environment variable that names the folder of the real source graphs."""
 
 NAMES = tuple(REAL_SOURCE_CONTENT_SHA256)
-"""The source graphs in the order of the research draw (``rw_prior.NAMES``)."""
+"""Source graphs in sampling order."""
 
 NEIGHBOURS = 50
 """Most neighbours of one expanded entity that the breadth-first expansion follows."""
@@ -49,10 +49,8 @@ LAYOUTS: Mapping[str, tuple[tuple[str, ...], bool]] = MappingProxyType({
     'WN18RR': (('splits', 'entities', 'relations'), False),
     'CoDEx-M': (('entities', 'relations', 'splits'), True),
 })
-"""The layout of each research ``data.pt``: its key order, and whether its split tensors are row-major. Two research
-builders wrote the files: ``transfer.prepare_target`` (FB15k-237, WN18RR; dicee's column-major arrays) and
-``transfer-reserve-v1-runtime/prepare_codex.py`` (CoDEx-M), with the same ids. The content digest holds the key order;
-the memory layout only makes torch 2.5.1 write the research bytes."""
+"""Key order and row-major flag for each source. The key order affects the content digest.
+The tensor layout affects the serialized bytes."""
 
 _SOURCES: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -97,6 +95,13 @@ def content_digest(data: Any) -> str:
         raise ValueError(f'not a real source graph ({type(error).__name__}: {error})') from None
 
 
+def _check_digest(name: str, path: Union[str, Path], data: dict[str, Any]) -> None:
+    expected = REAL_SOURCE_CONTENT_SHA256[name]
+    actual = content_digest(data)
+    if actual != expected:
+        raise ValueError(f'{path} does not match the expected content digest for {name} (expected {expected}, got {actual})')
+
+
 def read_source(name: str, path: Union[str, Path]) -> dict[str, Any]:
     """A real source file, loaded with ``weights_only=True`` and checked against the content pin of its graph.
 
@@ -108,25 +113,20 @@ def read_source(name: str, path: Union[str, Path]) -> dict[str, Any]:
         The file's dictionary.
 
     Raises:
-        ValueError: When the file holds other content than the research file of the graph.
+        ValueError: If the file fails the content check for this graph.
     """
     data: dict[str, Any] = torch.load(path, map_location='cpu', weights_only=True)
-    digest = content_digest(data)
-    if digest != REAL_SOURCE_CONTENT_SHA256[name]:
-        raise ValueError(f'{path} holds other content than the research file of {name} (content digest {digest}, the pin '
-                         f'{REAL_SOURCE_CONTENT_SHA256[name]})')
+    _check_digest(name, path, data)
     return data
 
 
 def build_source(name: str, graph: Union[str, Path], folder: Union[str, Path]) -> Path:
-    """Build the ``data.pt`` of a real source graph from its split files, as the research did, and check its content pin.
+    """Build and verify ``data.pt`` from the three splits of a real source graph.
 
     dicee's ``KG`` (pandas backend, no reciprocal triples) reads ``train.txt``, ``valid.txt`` and ``test.txt`` and numbers
     the entities and relations by sorted name over all splits. The file holds the splits as int64 id tensors in file
-    order (``splits``), the entity names (``entities``) and the relation names (``relations``), in the layout of the
-    research file (``LAYOUTS``). ``torch.save`` names the archive inside the file after the file it writes, so the file
-    is written as ``data.pt.tmp``, as the research wrote it, and then renamed. With torch 2.5.1 the bytes equal the
-    research file's.
+    order (``splits``), entity names and relation names in the order specified by ``LAYOUTS``.
+    Keep the temporary filename stable because ``torch.save`` uses it within the archive.
 
     Args:
         name: A name of ``NAMES``.
@@ -137,8 +137,7 @@ def build_source(name: str, graph: Union[str, Path], folder: Union[str, Path]) -
         The file.
 
     Raises:
-        ValueError: For an unknown name, a missing split file, or split files with other content than the research
-            files; nothing is written then.
+        ValueError: For an unknown graph, missing splits or a content digest mismatch.
     """
     if name not in LAYOUTS:
         raise ValueError(f'unknown real source graph {name!r}; expected one of {NAMES}')
@@ -152,10 +151,7 @@ def build_source(name: str, graph: Union[str, Path], folder: Union[str, Path]) -
     value = dict(splits={s: t.contiguous() if row_major else t for s, t in splits.items()}, entities=cast(Any, kg.entity_to_idx)['entity'].tolist(),
                  relations=cast(Any, kg.relation_to_idx)['relation'].tolist())
     data = {key: value[key] for key in keys}
-    digest = content_digest(data)
-    if digest != REAL_SOURCE_CONTENT_SHA256[name]:
-        raise ValueError(f'the split files in {graph} hold other triples than the research files of {name} (content digest '
-                         f'{digest}, the pin {REAL_SOURCE_CONTENT_SHA256[name]})')
+    _check_digest(name, graph, data)
     path = Path(folder) / name / 'data.pt'
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name('data.pt.tmp')
@@ -165,7 +161,7 @@ def build_source(name: str, graph: Union[str, Path], folder: Union[str, Path]) -
 
 
 def load_source(name: str, folder: Union[str, Path, None] = None) -> dict[str, Any]:
-    """The train split of a source graph with its neighbour lists (``rw_prior.source``), cached per process.
+    """The train split of a source graph with its neighbour lists, cached per process.
 
     Args:
         name: A name of ``NAMES``.
@@ -175,7 +171,7 @@ def load_source(name: str, folder: Union[str, Path, None] = None) -> dict[str, A
         ``train`` (int64 ``[F, 3]``), ``n`` (entities), and the neighbours ``nbr`` of every entity in CSR form with ``ptr``.
 
     Raises:
-        ValueError: When the file holds other content than the research file (``read_source``).
+        ValueError: If the file fails the content check in ``read_source``.
     """
     path = source_folder(folder) / name / 'data.pt'
     key = (str(path.resolve()), name)
@@ -191,7 +187,7 @@ def load_source(name: str, folder: Union[str, Path, None] = None) -> dict[str, A
 
 
 def _entity_set(src: dict[str, Any], rng: np.random.Generator, target: int) -> np.ndarray:
-    """A connected entity set of ``target`` entities by breadth-first expansion (``rw_prior.entity_set``).
+    """A connected entity set of ``target`` entities by breadth-first expansion.
 
     Returns:
         A boolean mask over the source's entities.
@@ -221,7 +217,7 @@ def _entity_set(src: dict[str, Any], rng: np.random.Generator, target: int) -> n
 
 
 def real_world(seed: int, index: int, spec: 'FamilySpec', folder: Union[str, Path, None] = None) -> tuple[dict[str, WorldBatch], dict[str, Any]]:
-    """The real subgraph world of stream index ``index`` (``rw_prior.real_world``).
+    """The real subgraph at stream index ``index``.
 
     Args:
         seed: The run seed.
@@ -258,7 +254,7 @@ def real_world(seed: int, index: int, spec: 'FamilySpec', folder: Union[str, Pat
     n, nr = len(ents), len(rels)
     domains: list[set[int]] = [set() for _ in range(nr)]
     ranges: list[set[int]] = [set() for _ in range(nr)]
-    for h, r, t in facts:   # the research iteration order of these sets picks the negatives
+    for h, r, t in facts:   # Iteration order affects negative sampling.
         domains[r].add(h)
         ranges[r].add(t)
     batch, observed = query_world(layout, facts, domains, ranges, n, nr, rng, stream, (0.7, 0.9), fill=True, permute=False)

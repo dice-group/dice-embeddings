@@ -84,6 +84,9 @@ def preprocesses_input_args(args):
         temperature = getattr(args, "adversarial_temperature", None)
         if temperature is not None and (not np.isfinite(temperature) or temperature < 0):
             raise ValueError("adversarial_temperature must be finite and nonnegative")
+    if args.model == 'PCUltra':
+        from .models.pcultra import pcultra_options
+        vars(args).update(pcultra_options(vars(args)))
     if args.model in ("ULTRA", "PCUltra", "TRIX", "TRIXRelation", "Flock", "FlockRelation", "KGICL"):
         if args.trainer not in ("torchCPUTrainer", "PL"):
             raise ValueError(f"{args.model} currently supports CPU/single GPU native and Lightning trainers")

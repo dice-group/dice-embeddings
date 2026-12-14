@@ -16,7 +16,7 @@ from tests.proofpfn_fixtures import PRIORS, require_real_sources
 from tests.synthetic_worlds import check_world, pinned_names
 
 KGS = Path(__file__).resolve().parents[1] / 'KGs'
-RESEARCH_FILE_SHA256 = {'FB15k-237': '653525529c02f9b7d88ec66702a27a128024693dbc0ffb0c2336576122ddb1ef',
+REFERENCE_FILE_SHA256 = {'FB15k-237': '653525529c02f9b7d88ec66702a27a128024693dbc0ffb0c2336576122ddb1ef',
                         'WN18RR': '19d9dc38e66247a7e6680801eff6c45564efa5b22a49975eff8d64ecac17a4e7',
                         'CoDEx-M': 'aebdfbc3130be64766dc5714ac048d84f985898957c6daae9b46bc29a0d0e218'}
 """The SHA-256 of the source files of the reference runs, the bytes of torch 2.5.1's ``torch.save``."""
@@ -52,18 +52,18 @@ def test_real_sources_are_checked_against_their_pins(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='not a real source graph'):
         real.load_source('WN18RR', tmp_path)
     torch.save({'splits': {'train': torch.zeros(1, 3, dtype=torch.long)}, 'entities': ['a'], 'relations': ['r']}, tmp_path / 'WN18RR' / 'data.pt')
-    with pytest.raises(ValueError, match='other content than the research file of WN18RR'):
+    with pytest.raises(ValueError, match='expected content digest for WN18RR'):
         real.load_source('WN18RR', tmp_path)
     assert real.NAMES == ('FB15k-237', 'WN18RR', 'CoDEx-M')
 
 
 def check_rebuild(name: str, graph: Path, folder: Path) -> None:
-    """``build_source`` writes the pinned content; with torch 2.5.1 also the bytes of the research file."""
+    """``build_source`` writes the pinned content; with torch 2.5.1 also the reference bytes."""
     path = real.build_source(name, graph, folder)
     assert path == folder / name / 'data.pt'
     assert real.content_digest(torch.load(path, map_location='cpu', weights_only=True)) == REAL_SOURCE_CONTENT_SHA256[name]
     if torch.__version__.split('+')[0] == '2.5.1':
-        assert file_sha256(path) == RESEARCH_FILE_SHA256[name]
+        assert file_sha256(path) == REFERENCE_FILE_SHA256[name]
 
 
 @pytest.mark.slow
@@ -94,7 +94,7 @@ def test_a_source_with_other_split_files_is_refused(tmp_path):
     graph.mkdir()
     for split, rows in (('train', 'a r b\nb r c\n'), ('valid', 'a r c\n'), ('test', 'c r a\n')):
         (graph / f'{split}.txt').write_text(rows)
-    with pytest.raises(ValueError, match='other triples than the research files of WN18RR'):
+    with pytest.raises(ValueError, match='expected content digest for WN18RR'):
         real.build_source('WN18RR', graph, tmp_path / 'sources')
     assert not (tmp_path / 'sources').exists()   # nothing is written
     with pytest.raises(ValueError, match='unknown real source graph'):

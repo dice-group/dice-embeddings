@@ -50,6 +50,10 @@ def test_attach_checks_its_inputs():
     with pytest.raises(ValueError, match='ultra_relation_weighting'):
         ultra(ultra_relation_weighting='normalized').attach_graph(graph, mapping, 5, 3, num_direct, relation_graph(graph, 5, 3))
     pairs, counts = relation_graph(graph, 5, 3, 'normalized', 'on'), relation_graph(graph, 5, 3, 'normalized')
+    with pytest.raises(ValueError, match='outside the relation vocabulary'):
+        ultra(ultra_relation_weighting='normalized').attach_graph(graph, mapping, 5, 3, num_direct, counts._replace(edge_index=counts.edge_index + 6))
+    with pytest.raises(ValueError, match='int64'):
+        ultra(ultra_relation_weighting='normalized').attach_graph(graph, mapping, 5, 3, num_direct, counts._replace(edge_type=counts.edge_type.float()))
     with pytest.raises(ValueError, match="built for ultra_relation_weighting='normalized', ultra_pair_channels='on'"):
         ultra(ultra_relation_weighting='normalized').attach_graph(graph, mapping, 5, 3, num_direct, pairs)   # CountULTRA, a PCUltra graph
     with pytest.raises(ValueError, match="ultra_pair_channels='off'; the model has 'normalized', 'on'"):

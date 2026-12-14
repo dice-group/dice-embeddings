@@ -1,21 +1,8 @@
-"""ProofPFN pretraining on synthetic knowledge graphs: ``dicee_pretrain_synthetic <command>``.
+"""Train a ProofPFN variant or prepare the source graphs for real and mixed training.
 
-Commands:
-    train    pretrain one variant and seed into a run folder (``dicee.synthetic_kg.pretraining.pretrain``); a folder with
-             a ``last.pt`` resumes its run
-    sources  build the real source graphs of the real and the mixed prior from their split files (``priors.real.build_source``)
-
-Examples::
-
-    dicee_pretrain_synthetic train --variant PCUltra-S --seed 42 --out runs/PCUltra-S/42
-    dicee_pretrain_synthetic sources --graphs KGs --out data/real-sources
-    dicee_pretrain_synthetic train --variant PCUltra-R --seed 42 --out runs/PCUltra-R/42 --real_sources data/real-sources
-
-The command sets ``CUBLAS_WORKSPACE_CONFIG=:4096:8`` (deterministic cuBLAS) unless it is set. SIGINT and SIGTERM stop a
-run after the current update with ``last.pt``. Exit codes: 0 done, 1 error, 2 wrong input (one ``error:`` line: options,
-a device that this machine lacks, a folder of another run or with changed sources, real source graphs that are missing
-or hold other content than the pinned files, split files that miss or hold other triples than the pinned files),
-3 stopped by a signal (rerun the same command to resume).
+Run ``dicee_pretrain_synthetic train --help`` or ``dicee_pretrain_synthetic sources --help`` for options.
+The training command saves ``last.pt`` after the current update on SIGINT or SIGTERM.
+Run the same command again to resume.
 """
 import argparse
 import dataclasses
@@ -55,12 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     Returns:
         The parser; the defaults of ``train`` are those of ``PretrainConfig``.
     """
-    parser = argparse.ArgumentParser(prog='dicee_pretrain_synthetic', description='ProofPFN pretraining on synthetic knowledge graphs.',
+    parser = argparse.ArgumentParser(prog='dicee_pretrain_synthetic', description='Pretrain ULTRA variants on synthetic graphs, real subgraphs or both.',
                                      epilog='exit codes: 0 done, 1 error, 2 wrong input (one error line), 3 stopped by a signal (rerun to resume)')
     commands = parser.add_subparsers(dest='command', required=True)
     train = commands.add_parser('train', help='pretrain one variant and seed; a folder with a last.pt resumes its run')
     train.add_argument('--variant', required=True, choices=(*VARIANTS, *ANALYSIS_VARIANTS), help='the model variant')
-    train.add_argument('--seed', type=int, required=True, help='the run seed (the reference runs: 42, 43, 44)')
+    train.add_argument('--seed', type=int, required=True, help='nonnegative run seed (reference seeds 42, 43, 44)')
     train.add_argument('--out', required=True, help='the run folder')
     train.add_argument('--workers', type=int, default=DEFAULTS['workers'],
                        help='worker processes that prepare the worlds ahead; 0 prepares them in this process (default: %(default)s)')

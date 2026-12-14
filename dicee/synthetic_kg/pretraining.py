@@ -1,29 +1,11 @@
-"""ProofPFN pretraining: ULTRA trained on one generated world per update, from a variant's initial weights.
+"""Train a ULTRA variant on one graph per update, with resumable AdamW and moving-average weights.
 
-A run is a variant (``variants.VARIANTS``) and a seed. Update ``i`` trains on the world of slot ``i`` of the variant's world order
-(``priors.build_order``, 24,000 slots), prepared by worker processes (``prepare.prepare_slot``). One update:
+Workers prepare worlds in a deterministic order. Training visits each task in order, scores tail
+then head queries, masks context answers and scales each chunk's loss by its share of the queries.
+PCUltra-HT samples one answer per query with a separate generator.
 
-- per task of the world (in the world's order): attach the task's prepared graph to the model; the tail queries, then
-  the head queries, in chunks of ``MICROBATCH``; the scores of all entities through the model's scoring path in
-  training mode (``GraphKGE.forward_query_facts``, which keeps every graph edge); the context answers masked to
-  ``-inf``; ``log_softmax``; the target is the RB-W row ``soft`` or, for the hard target, a one-hot answer drawn from
-  it (``hard_target``, with the update's own generator, ``streams.hard_target_seed``); the loss ``-sum(target * logp)``
-  averaged over the chunk; backward of ``loss * rows / queries``;
-- the gradient norm over the tensors with a gradient, one AdamW step (weight decay 0.01, default betas and eps, no
-  clipping); the learning rate is ``LEARNING_RATE`` for 20,000 updates, then linear to 0 over 4,000 (``learning_rate``);
-- the EMA (decay ``EMA_DECAY``) of every floating tensor of the state, from update 0.
-
-The logged loss of an update is the research float loop ``value += number * size / queries`` over the chunks, in
-chunk order. The update draws no global random number (the hard target has its own generator), so the run depends only
-on its configuration, its device and torch's thread count, not on the number of workers.
-
-Files of a run folder: ``run.json`` (the run record and its provenance), ``export-<N>-raw.pt`` and ``export-<N>-ema.pt``
-(``proofpfn-checkpoint-v1`` checkpoints, ``checkpoint.load_model``), ``last.pt`` (the training state: model, AdamW
-state, EMA, history; every ``save_every`` updates and at the end), ``progress.json``, and ``.lock``, which a run holds
-exclusively while it trains. A run whose folder holds a ``last.pt`` resumes from it; the result equals the uninterrupted
-run on the same torch version and device.
-
-This is the training loop of the reference runs. dicee's trainers are not used: an update trains on its own generated graph, which their datasets do not express.
+The run directory holds an exclusive lock during training. ``last.pt`` contains the model, optimizer,
+moving average and history. The exported raw and EMA checkpoints are for inference.
 """
 import json
 import logging
@@ -67,16 +49,14 @@ SAVE_EVERY = 250
 
 
 class RunInputError(ValueError):
-    """A run that ``pretrain`` refuses for its input: its options or device, a folder of another run or with changed
-    sources, a world order other than its pin, a foreign training state, or real source graphs that are missing or hold
-    other content than the research files."""
+    """Invalid run settings, source data or resume state."""
 
 
 @dataclass(frozen=True)
 class PretrainConfig:
     """A pretraining run.
 
-    Attributes:
+    Args:
         variant: The variant name (a key of ``variants.VARIANTS``).
         seed: The run seed.
         stop_after: Stop after this update with ``last.pt`` (rerun to resume); ``None`` runs to ``TOTAL_UPDATES``.
@@ -107,6 +87,8 @@ class PretrainConfig:
 
     def __post_init__(self) -> None:
         variant_of(self.variant)
+        if not isinstance(self.seed, int) or isinstance(self.seed, bool) or self.seed < 0:
+            raise RunInputError('seed must be a nonnegative integer')
         if self.stop_after is not None and not 1 <= self.stop_after <= TOTAL_UPDATES:
             raise RunInputError(f'stop_after must lie in 1..{TOTAL_UPDATES}')
         if self.exports is not None and not all(1 <= e <= TOTAL_UPDATES for e in self.exports):
@@ -123,7 +105,7 @@ class PretrainConfig:
 class PretrainResult(NamedTuple):
     """The end of a call of ``pretrain``.
 
-    Attributes:
+    Args:
         status: ``'complete'`` (the last update is done), ``'stopped-after'`` (at ``stop_after``) or ``'stopped'`` (by
             the ``stop`` callback).
         done: The updates done.
@@ -432,7 +414,7 @@ def pretrain(config: PretrainConfig, out_dir: Union[str, Path], stop: Optional[C
     Raises:
         RunInputError: For a folder of another run, with changed sources, torch version or GPU, or in use by another
             process, a world order that differs from the variant's pin, a foreign ``last.pt``, or real source graphs that are
-            missing or hold other content than the research files, or a device that this machine lacks or that runs CUDA
+            missing or fail their content checks, or a device that this machine lacks or that runs CUDA
             without a deterministic cuBLAS workspace setting.
     """
     preset = variant_of(config.variant)

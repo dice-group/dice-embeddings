@@ -1,4 +1,6 @@
 """PCUltra equals ULTRA with count weighting and pair channels: relation graph, weights, parameters, scores and checkpoints."""
+import json
+
 import pytest
 import torch
 
@@ -77,6 +79,18 @@ def test_parameters_equal_the_option_form():
 def test_the_two_options_are_fixed():
     model = PCUltra({**CONFIG, 'ultra_relation_weighting': 'binary', 'ultra_pair_channels': 'off'})
     assert (model.relation_weighting, model.pair_channels) == ('normalized', 'on')
+    with pytest.raises(ValueError, match='self'):
+        pcultra(ultra_pair_channels='self')
+
+
+@pytest.mark.parametrize('dtype', [torch.float16, torch.bfloat16])
+@torch.no_grad()
+def test_cpu_half_precision_matches_torch_backend(dtype):
+    triples, n, r = random_graph(2)
+    model = frozen(pcultra().set_graph(triples, n, r).to(dtype))
+    scores = model.forward_k_vs_all(triples[:4, :2])
+    model.set_inference_backend('torch')
+    assert torch.equal(scores, model.forward_k_vs_all(triples[:4, :2]))
 
 
 @pytest.mark.parametrize('seed', [0, 3])
@@ -148,6 +162,25 @@ def test_a_new_graph_replaces_the_matrix():
     assert model.relation_model.matrix_values.numel() == model.rel_edge_type.numel()
 
 
+@pytest.mark.parametrize('backend', ['torch', 'auto'])
+@torch.no_grad()
+def test_refused_graph_preserves_relation_buffers_and_scores(backend):
+    triples, n, r = random_graph(1)
+    model = frozen(pcultra(graph_inference_backend=backend).set_graph(triples, n, r))
+    queries = triples[:4, :2]
+    before = model.forward_k_vs_all(queries)
+    buffers = dict(model.named_buffers())
+    other, m, s = random_graph(2, entities=25, relations=4, facts=90)
+    graph, mapping, direct = model.internal_graph(other, m, s)
+    rel = sparse_relation_graph(graph, m, direct)
+    rel.edge_index[:, 1] = rel.edge_index[:, 0]
+    rel.edge_type[1] = rel.edge_type[0]
+    with pytest.raises(ValueError, match='repeated edges'):
+        model.attach_graph(graph, mapping, m, s, direct, rel)
+    assert all(value is buffers[name] for name, value in model.named_buffers())
+    assert torch.equal(model.forward_k_vs_all(queries), before)
+
+
 def test_checkpoints_of_the_synthetic_prior(tmp_path):
     from dicee.synthetic_kg.checkpoint import load_model, make_checkpoint, save_checkpoint
     from dicee.synthetic_kg.variants import VARIANTS, initial_model
@@ -192,7 +225,12 @@ def test_the_framework_knows_the_model():
     from dicee.scripts.run import get_default_arguments
     from dicee.static_funcs import MODEL_REGISTRY
     assert MODEL_REGISTRY['PCUltra'] == (PCUltra, 'EntityPrediction')
-    assert get_default_arguments(['--model', 'PCUltra']).model == 'PCUltra'
+    args = get_default_arguments(['--model', 'PCUltra'])
+    assert args.model == 'PCUltra' and OPTIONS.items() <= vars(args).items()
+    for option, value in (('--ultra_pair_channels', 'self'), ('--ultra_pair_channels', 'off'), ('--ultra_relation_weighting', 'binary')):
+        with pytest.raises(SystemExit) as error:
+            get_default_arguments(['--model', 'PCUltra', option, value])
+        assert error.value.code == 2
 
 
 def test_zero_shot_run_and_reload(tmp_path):
@@ -221,6 +259,8 @@ def test_zero_shot_run_and_reload(tmp_path):
         args.scoring_technique, args.eval_model, args.eval_tie_policy = 'NegSample', 'test', 'pessimistic'
         reports[name] = Execute(args).start()
     assert reports['PCUltra']['Test'] == reports['ULTRA']['Test']
+    saved = json.loads((tmp_path / 'PCUltra' / 'configuration.json').read_text())
+    assert OPTIONS.items() <= saved.items()
     assert (tmp_path / 'PCUltra' / 'pcultra_graph.pt').is_file()
     restored, reference = KGE(path=str(tmp_path / 'PCUltra')), KGE(path=str(tmp_path / 'ULTRA'))
     assert isinstance(restored.model, PCUltra) and (restored.model.relation_weighting, restored.model.pair_channels) == ('normalized', 'on')

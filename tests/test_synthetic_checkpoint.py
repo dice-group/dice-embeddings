@@ -2,6 +2,7 @@
 import pytest
 import torch
 
+from dicee.models.pcultra import PCUltra
 from dicee.models.ultra import ULTRA
 from dicee.synthetic_kg.checkpoint import (
     FORMAT,
@@ -55,6 +56,18 @@ def test_checkpoints_of_the_other_models_load_with_their_options(variant, tmp_pa
     model = load_model(save_checkpoint(checkpoint_of(variant, 43), tmp_path / 'checkpoint.pt'))
     assert (model.relation_weighting, model.pair_channels) == (VARIANTS[variant].relation_weighting, 'off')
     assert tensor_digest(model.state_dict()) == tensor_digest(initial_model(variant, 43).state_dict())
+
+
+@pytest.mark.parametrize('model_type', [ULTRA, PCUltra])
+def test_model_validates_proofpfn_weights_before_loading(model_type, tmp_path):
+    checkpoint = checkpoint_of('PCUltra-S')
+    model = model_type(checkpoint['model_config'])
+    before = tensor_digest(model.state_dict())
+    next(iter(checkpoint['model'].values())).view(-1)[0] = float('nan')
+    torch.save(checkpoint, tmp_path / 'invalid.pt')
+    with pytest.raises(CheckpointError, match='not finite'):
+        model.load_pretrained(tmp_path / 'invalid.pt')
+    assert tensor_digest(model.state_dict()) == before
 
 
 def test_a_failed_atomic_write_leaves_no_temporary_file(tmp_path):

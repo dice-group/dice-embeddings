@@ -23,7 +23,7 @@ PCUltra differs from the option form of ``ULTRA`` in how it computes. It is the 
   equals that layer's up to float32 rounding. Training, and inference with ``graph_inference_backend='torch'``, use
   ULTRA's weighted layer.
 """
-from typing import Any, Optional, cast
+from typing import Any, Mapping, Optional, cast
 
 import torch
 from torch import nn
@@ -34,6 +34,21 @@ from ._relation_weights import INCIDENCE_PAIRS, PAIR_EDGE_TYPES, unique_rows
 from .ultra import ULTRA, RelationalConv, RelationGraph, RelNBFNet, build_relation_graph
 
 EDGE_TYPES = len(INCIDENCE_PAIRS) + len(PAIR_EDGE_TYPES)
+
+
+def pcultra_options(args: Mapping[str, Any], *, explicit: bool = False) -> dict[str, str]:
+    """Resolve the fixed PCUltra settings before model creation and experiment logging.
+
+    The CLI can distinguish omitted options from explicit settings. A DICE Namespace and
+    older saved configurations may already contain the default ULTRA values.
+    """
+    options = {'ultra_relation_weighting': 'normalized', 'ultra_pair_channels': 'on'}
+    defaults = {'ultra_relation_weighting': 'binary', 'ultra_pair_channels': 'off'}
+    for key, required in options.items():
+        value = args.get(key)
+        if value not in (None, required) and (explicit or value != defaults[key]):
+            raise ValueError(f'PCUltra requires --{key} {required} (received {value!r}). Use --model ULTRA for other settings.')
+    return options
 
 
 def _with_inverses(direct: torch.Tensor, num_relations: int) -> torch.Tensor:
@@ -227,8 +242,9 @@ class PCUltraRelationModel(RelNBFNet):
         if edge_weight is None or rows is None or columns is None or values is None or values.numel() != edge_type.numel():
             raise RuntimeError('Attach the weighted relation graph (set_graph) before scoring')
         first = cast(RelationalConv, self.layers[0])
-        if not inference_only(self) or first.inference_backend == 'torch':
-            # Training, and the 'torch' backend: ULTRA's weighted layer, one stored message per edge.
+        # CPU sparse CSR products do not support half precision on all supported PyTorch versions.
+        weight = first.linear.weight
+        if not inference_only(self) or first.inference_backend == 'torch' or (weight.device.type == 'cpu' and weight.dtype in (torch.float16, torch.bfloat16)):
             plain: torch.Tensor = super().forward(edge_index, edge_type, num_relations, query, edge_weight)
             return plain
         boundary = first.linear.weight.new_zeros(len(query), num_relations, self.dim)
@@ -248,7 +264,7 @@ class PCUltra(ULTRA):
     """ULTRA with count-weighted relation-graph edges and two pair edge types (see the module docstring).
 
     The two relation-graph options of ``ULTRA`` are fixed: ``ultra_relation_weighting='normalized'`` and
-    ``ultra_pair_channels='on'``. Other values of these options in ``args`` are replaced.
+    ``ultra_pair_channels='on'``. These replace the standard ULTRA defaults in saved configurations.
     """
 
     name = 'PCUltra'
@@ -257,15 +273,15 @@ class PCUltra(ULTRA):
                        'the reference checkpoints have ultra_dim=64 and ultra_num_layers=6')
 
     def __init__(self, args: dict[str, Any]):
-        super().__init__({**args, 'ultra_relation_weighting': 'normalized', 'ultra_pair_channels': 'on'})
+        super().__init__({**args, **pcultra_options(args)})
         self.relation_model = PCUltraRelationModel(self.relation_model)
 
     def _build_relation_graph(self) -> None:
         num_entities, _ = self._require_graph()
         self._attach_relation_graph(sparse_relation_graph(self.graph_triples, num_entities, self.num_direct_relations))
 
-    def _attach_relation_graph(self, graph: RelationGraph) -> None:
-        super()._attach_relation_graph(graph)   # refuses a graph without weights or without the pair channels
-        weight = self.rel_edge_weight
-        assert weight is not None
-        cast(PCUltraRelationModel, self.relation_model).attach(self.rel_edge_index, self.rel_edge_type, weight, 2 * self.num_direct_relations)
+    def _prepare_relation_graph(self, graph: RelationGraph) -> RelationGraph:
+        prepared = super()._prepare_relation_graph(graph)
+        assert prepared.edge_weight is not None
+        cast(PCUltraRelationModel, self.relation_model).attach(prepared.edge_index, prepared.edge_type, prepared.edge_weight, 2 * self.num_direct_relations)
+        return prepared
