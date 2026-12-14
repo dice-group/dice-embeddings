@@ -4,6 +4,22 @@ ProofPFN pretrains [ULTRA](ultra.md) variants on synthetic graphs, real subgraph
 Each update samples a graph, exposes some facts as context and asks the model to predict hidden facts.
 After training, the same checkpoint can rank entities on new graphs without fine-tuning.
 
+## Pretrained checkpoints
+
+[ProofPFN on Hugging Face](https://huggingface.co/LckyLke/ProofPFN) includes 11 variants
+with seeds 42, 43 and 44. Each file contains the exponential moving average (EMA) weights
+after 24,000 updates. Download [PCUltra-M (seed 42)](https://huggingface.co/LckyLke/ProofPFN/resolve/v1/PCUltra-M-42.pt)
+for [zero-shot evaluation](#zero-shot-evaluation) without training.
+
+```bash
+curl -fL --create-dirs -o checkpoints/proofpfn-v1/PCUltra-M-42.pt \
+  https://huggingface.co/LckyLke/ProofPFN/resolve/v1/PCUltra-M-42.pt
+```
+
+For all 33 checkpoints, extract the [v1 ZIP](https://huggingface.co/LckyLke/ProofPFN/resolve/v1/proofpfn-v1.zip)
+into `checkpoints/proofpfn-v1/`. The [SHA-256 checksums](https://huggingface.co/LckyLke/ProofPFN/resolve/v1/SHA256SUMS)
+cover the archive, individual checkpoints and manifest.
+
 ## Quick start
 
 From a checkout, install DICE and run two updates on the CPU. Synthetic training needs no graph files.
@@ -84,8 +100,8 @@ and may affect reproducibility. CPU results also depend on thread count and CPU 
 Use `export-<step>-raw.pt` or `export-<step>-ema.pt` for inference. These
 `proofpfn-checkpoint-v1` files contain the weights, architecture, variant, seed, update
 count and world-order digest. `load_model` validates the file and returns a frozen model.
-Reference runs use the final exponential moving average (`export-24000-ema.pt`)
-for seeds 42, 43 and 44. Train each seed separately. The package does not include trained weights.
+To reproduce the [released checkpoints](#pretrained-checkpoints), train each seed separately
+and use `export-24000-ema.pt`.
 
 ### Real source graphs
 
@@ -105,11 +121,12 @@ You can also set `PROOFPFN_REAL_SOURCES` to the prepared directory.
 
 ## Zero-shot evaluation
 
-Evaluate a trained checkpoint on [UMLS](usage/main.md#download-knowledge-graphs) or your own dataset.
+Evaluate the [downloaded PCUltra-M checkpoint](#pretrained-checkpoints) on
+[UMLS](usage/main.md#download-knowledge-graphs) or your own dataset.
 
 ```bash
 python -m dicee --model PCUltra --dataset_dir KGs/UMLS \
-  --ultra_checkpoint runs/PCUltra-S/42/export-24000-ema.pt --num_epochs 0 \
+  --ultra_checkpoint checkpoints/proofpfn-v1/PCUltra-M-42.pt --num_epochs 0 \
   --trainer torchCPUTrainer --scoring_technique NegSample --batch_size 8 \
   --eval_model test --eval_tie_policy pessimistic \
   --path_to_store_single_run Experiments/pcultra-zero-shot
@@ -125,13 +142,13 @@ For a custom suite, pass a manifest path to `--set`.
 
 ```bash
 python -m benchmarks.proofpfn list --set ultra54 --view trans
-model='PCUltra-S=runs/PCUltra-S/42/export-24000-ema.pt'
+model='PCUltra-M=checkpoints/proofpfn-v1/PCUltra-M-42.pt'
 python -m benchmarks.proofpfn check --set ultra54 --model "$model"
 python -m benchmarks.proofpfn run --set ultra54 --model "$model" --out rows
 ```
 
 - `run` defaults to CUDA. Use `--device cpu` for CPU scoring or `--graphs Metafam` for a single graph.
-- For multiple seeds, use `--model 'PCUltra-S=runs/PCUltra-S/{seed}/export-24000-ema.pt'`.
+- With the full archive, use `--model 'PCUltra-M=checkpoints/proofpfn-v1/PCUltra-M-{seed}.pt'`.
   The default seeds are 42, 43 and 44. Each file must match its seed and use the same variant, step and weight type.
 - Optional references require the released [TRIX](trix.md), [ULTRA](ultra.md) and [Flock](flock.md)
   weights under `--checkpoint-root` (default `checkpoints/`). Select them with `--references trix,ultra3g,flock`.

@@ -675,7 +675,9 @@ evaluation protocol, training and the corrected defects.
 
 [ProofPFN](docs/proofpfn.md) pretrains ULTRA variants on synthetic graphs, real subgraphs or both
 for zero-shot link prediction. `--model PCUltra` adds count weighting and two relation channels
-for shared entity pairs. [Try two CPU updates](docs/proofpfn.md#quick-start) without downloading a dataset.
+for shared entity pairs. [Download PCUltra-M (seed 42)](https://huggingface.co/LckyLke/ProofPFN/resolve/v1/PCUltra-M-42.pt),
+[browse all 33 checkpoints on Hugging Face](https://huggingface.co/LckyLke/ProofPFN/tree/v1)
+or [try two CPU updates](docs/proofpfn.md#quick-start) without downloading a dataset.
 
 ## KGFM Link Prediction
 
